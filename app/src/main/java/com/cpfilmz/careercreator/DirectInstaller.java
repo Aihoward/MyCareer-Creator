@@ -1,0 +1,190 @@
+package com.cpfilmz.careercreator;
+
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import java.io.*;
+import java.util.*;
+
+/** SAF-only installation. Never accesses other apps' private storage or overwrites existing files. */
+public final class DirectInstaller {
+    private static final String[] PROJ={
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+        DocumentsContract.Document.COLUMN_FLAGS
+    };
+    private final ContentResolver resolver;
+    public DirectInstaller(ContentResolver resolver){this.resolver=resolver;}
+    private static final class Node {
+        final Uri uri,tree;final String id,name,mime;final int flags;
+        Node(Uri tree,String id,String name,String mime,int flags){
+            this.tree=tree;this.id=id;this.name=name;this.mime=mime;this.flags=flags;
+            uri=DocumentsContract.buildDocumentUriUsingTree(tree,id);
+        }
+        boolean directory(){return DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);}
+        boolean canCreate(){return directory()&&(flags&DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE)!=0;}
+    }
+    private Node root(Uri tree)throws IOException{
+        if(tree==null)throw new IOException("Required folder is not configured.");
+        String id=DocumentsContract.getTreeDocumentId(tree);
+        Uri document=DocumentsContract.buildDocumentUriUsingTree(tree,id);
+        try(Cursor c=resolver.query(document,PROJ,null,null,null)){
+            if(c==null||!c.moveToFirst())throw new IOException("Folder is unavailable. Select it again.");
+            Node n=new Node(tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3));
+            if(!n.directory())throw new IOException("Select a folder.");
+            return n;
+        }
+    }
+    private List<Node> children(Node n)throws IOException{
+        ArrayList<Node> out=new ArrayList<>();
+        Uri q=DocumentsContract.buildChildDocumentsUriUsingTree(n.tree,n.id);
+        try(Cursor c=resolver.query(q,PROJ,null,null,null)){
+            if(c==null)throw new IOException("Cannot list "+n.name+". Check storage access.");
+            while(c.moveToNext())out.add(new Node(n.tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3)));
+        }
+        return out;
+    }
+    private Node child(Node parent,String name,boolean directory)throws IOException{
+        Node found=null;
+        for(Node n:children(parent))if(n.name.equalsIgnoreCase(name)){
+            if(found!=null||n.directory()!=directory)throw new IOException("Ambiguous or wrong type: "+name);
+            found=n;
+        }
+        if(found==null)throw new IOException("Missing "+name+" inside "+parent.name+".");
+        return found;
+    }
+    private Set<String> names(Node n)throws IOException{
+        Set<String> names=new LinkedHashSet<>();for(Node c:children(n))names.add(c.name);return names;
+    }
+    public String validateSaves(Uri tree)throws IOException{
+        Node n=root(tree);
+        if(!InstallNames.isSavesPath(DocumentsContract.getTreeDocumentId(tree)))
+            throw new IOException("Choose the exact AppData/Roaming/2K Sports/NBA 2K14/Saves path. If Android hides it, leave Saves unconfigured and export the CMG separately.");
+        if(!n.name.equalsIgnoreCase("Saves")||!n.canCreate())throw new IOException("Select the writable NBA 2K14 Saves folder itself.");
+        // The template already exists in the Saves directory; reject empty/unrelated folders.
+        boolean gameSave=false;
+        for(Node c:children(n))if(!c.directory()&&(c.name.toUpperCase(Locale.ROOT).endsWith(".CMG")||c.name.toUpperCase(Locale.ROOT).endsWith(".ROS")))gameSave=true;
+        if(!gameSave)throw new IOException("This folder does not contain an NBA 2K14 CMG or ROS. Check the location.");
+        return DocumentsContract.getTreeDocumentId(tree);
+    }
+    public String validateGame(Uri tree)throws IOException{
+        Node n=root(tree);child(n,"nba2k14.exe",false);return DocumentsContract.getTreeDocumentId(tree);
+    }
+    private Node modDirectory(Node game,SlamAnimations.Kind kind)throws IOException{
+        Node dir=child(child(child(game,"SLAM",true),kind.directory,true),"rosters",true);
+        if(!dir.canCreate())throw new IOException("The "+kind.directory+" rosters folder is not writable.");
+        return dir;
+    }
+    public SlamAnimations.MapFile findMap(Uri gameTree,String rosterFilename,SlamAnimations.Kind kind)throws IOException{
+        validateGame(gameTree);
+        Node dir=child(child(child(root(gameTree),"SLAM",true),kind.directory,true),"rosters",true);
+        Node file=child(dir,rosterFilename+".ini",false);
+        try(InputStream in=resolver.openInputStream(file.uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IOException("Could not open "+file.name);
+            byte[] buf=new byte[16384];int n;
+            while((n=in.read(buf))!=-1){
+                if(out.size()+n>SlamAnimations.MAX_INI_SIZE)throw new IOException("Animation INI exceeds 1 MB.");
+                out.write(buf,0,n);
+            }
+            return SlamAnimations.parse(out.toByteArray(),file.name,rosterFilename,kind);
+        }
+    }
+    public static final class Result{
+        public final String filename,summary;
+        Result(String filename,String summary){this.filename=filename;this.summary=summary;}
+    }
+    private void writeNew(Node folder,String name,String mime,byte[] bytes,List<Uri> created)throws IOException{
+        List<Node> before=children(folder);Set<String> ids=new HashSet<>();
+        for(Node n:before){ids.add(n.id);if(n.name.equalsIgnoreCase(name))throw new IOException("File already exists: "+name);}
+        Uri uri=DocumentsContract.createDocument(resolver,folder.uri,mime,name);
+        if(uri==null)throw new IOException("Could not create "+name+".");
+        String createdId=DocumentsContract.getDocumentId(uri);
+        if(ids.contains(createdId))throw new IOException("The provider returned an existing document; refusing to write.");
+        created.add(uri);
+        String actual;
+        try(Cursor c=resolver.query(uri,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
+            if(c==null||!c.moveToFirst())throw new IOException("Cannot confirm new filename.");
+            actual=c.getString(0);
+        }
+        if(!name.equals(actual))throw new IOException("Provider changed filename to "+actual+". No mismatch will be installed.");
+        try(OutputStream os=resolver.openOutputStream(uri,"w")){
+            if(os==null)throw new IOException("Could not open "+name);
+            os.write(bytes);os.flush();
+        }
+        try(InputStream in=resolver.openInputStream(uri)){
+            if(in==null)throw new IOException("Cannot verify "+name);
+            byte[] buf=new byte[65536];int n,at=0;
+            while((n=in.read(buf))!=-1){
+                if(at+n>bytes.length)throw new IOException("Length mismatch: "+name);
+                for(int i=0;i<n;i++)if(buf[i]!=bytes[at+i])throw new IOException("Byte mismatch: "+name);
+                at+=n;
+            }
+            if(at!=bytes.length)throw new IOException("Short write: "+name);
+        }
+    }
+    private EnumMap<SlamAnimations.Kind,Node> animationDirs(Uri gameTree,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        validateGame(gameTree);Node game=root(gameTree);
+        EnumMap<SlamAnimations.Kind,Node> mods=new EnumMap<>(SlamAnimations.Kind.class);
+        if(sig!=null)mods.put(SlamAnimations.Kind.SIGNATURE,modDirectory(game,SlamAnimations.Kind.SIGNATURE));
+        if(go!=null)mods.put(SlamAnimations.Kind.GOTO,modDirectory(game,SlamAnimations.Kind.GOTO));
+        if(mods.isEmpty())throw new IOException("No animation INI selected.");
+        return mods;
+    }
+    /** Hybrid mode must not open or require access to the Windows Saves directory. */
+    public String chooseAnimationName(Uri gameTree,String preferred,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        List<Set<String>> used=new ArrayList<>();
+        for(Node n:animationDirs(gameTree,sig,go).values())used.add(names(n));
+        return InstallNames.unique(preferred,Collections.emptySet(),used);
+    }
+    private EnumMap<SlamAnimations.Kind,Node> checkAnimationDirs(Uri gameTree,String filename,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        if(!InstallNames.isExportedCareerName(filename))throw new IOException("Choose a simple .CMG filename, such as Flagg.CMG or Flagg_2.CMG.");
+        EnumMap<SlamAnimations.Kind,Node> mods=animationDirs(gameTree,sig,go);
+        for(Node dir:mods.values())for(String name:names(dir))
+            if(name.equalsIgnoreCase(filename+".ini"))throw new IOException("An animation file already exists for "+filename+". Export with a different filename.");
+        return mods;
+    }
+    public void checkAnimationName(Uri gameTree,String filename,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        checkAnimationDirs(gameTree,filename,sig,go);
+    }
+    public Result installAnimations(Uri gameTree,String filename,CareerEngine.Save roster,CareerEngine.Save career,
+                                    SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        EnumMap<SlamAnimations.Kind,Node> mods=checkAnimationDirs(gameTree,filename,sig,go);
+        SlamAnimations.AnimationPayload payload=SlamAnimations.prepare(filename,roster,career,sig,go);
+        List<Uri> created=new ArrayList<>();
+        try{
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:payload.files.entrySet())
+                writeNew(mods.get(e.getKey()),filename+".ini","application/octet-stream",e.getValue(),created);
+            return new Result(filename,payload.summary);
+        }catch(Exception e){throw rollback(created,filename,e);}
+    }
+    private IOException rollback(List<Uri> created,String filename,Exception e){
+        int left=0;
+        for(int i=created.size()-1;i>=0;i--)try{
+            if(!DocumentsContract.deleteDocument(resolver,created.get(i)))left++;
+        }catch(Exception ignored){left++;}
+        String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+        return new IOException(reason+(left>0?"\n"+left+" newly created file(s) may remain under "+filename+"; check before retrying.":"\nNo new installed files remain."),e);
+    }
+    public Result install(Uri savesTree,Uri gameTree,CareerEngine.Output output,CareerEngine.Save roster,
+                          CareerEngine.Save career,boolean slam,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        validateSaves(savesTree);
+        Node saves=root(savesTree);
+        EnumMap<SlamAnimations.Kind,Node> mods=new EnumMap<>(SlamAnimations.Kind.class);
+        if(slam)mods=animationDirs(gameTree,sig,go);
+        List<Set<String>> used=new ArrayList<>();
+        for(Node n:mods.values())used.add(names(n));
+        String filename=InstallNames.unique(output.filename,names(saves),used);
+        CareerEngine.Output named=output.renamed(filename);
+        SlamAnimations.Export packed=SlamAnimations.export(named,roster,career,slam,sig,go);
+        List<Uri> created=new ArrayList<>();
+        try{
+            // Write and verify animation files first; make the career visible last.
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:packed.animationFiles.entrySet())
+                writeNew(mods.get(e.getKey()),filename+".ini","application/octet-stream",e.getValue(),created);
+            writeNew(saves,filename,"application/octet-stream",named.bytes,created);
+            return new Result(filename,packed.summary);
+        }catch(Exception e){throw rollback(created,filename,e);}
+    }
+}

@@ -17,9 +17,9 @@ public final class CareerEngine {
 
     public static final class Player {
         public final int id, face;
-        public final String name;
+        public final String name,lastName;
         public final List<Team> teams = new ArrayList<>();
-        Player(int id,String name,int face){this.id=id;this.name=name;this.face=face;}
+        Player(int id,String name,String lastName,int face){this.id=id;this.name=name;this.lastName=lastName;this.face=face;}
         public List<Team> nbaTeams(){List<Team> a=new ArrayList<>();for(Team t:teams)if(t.id<30)a.add(t);return a;}
         public String teamLabel(){
             List<Team> a=nbaTeams(); if(a.isEmpty())return "No current NBA team";
@@ -34,9 +34,10 @@ public final class CareerEngine {
         Team(int id,String name,String abbr,List<Integer> members){this.id=id;this.name=name;this.abbr=abbr;this.members=members;}
     }
     public static final class Selector {
-        public final int offset,playerId,teamId;
-        Selector(int offset,int playerId,int teamId){this.offset=offset;this.playerId=playerId;this.teamId=teamId;}
+        public final int offset,playerId,teamId,progressWord;
+        Selector(int offset,int playerId,int teamId,int progressWord){this.offset=offset;this.playerId=playerId;this.teamId=teamId;this.progressWord=progressWord;}
         public boolean unassigned(){return teamId==255;}
+        public boolean progressed(){return !unassigned()&&progressWord!=0;}
     }
     public static final class Save {
         private final byte[] data;
@@ -63,6 +64,7 @@ public final class CareerEngine {
         public final Team team;
         private final Save source;
         Candidate(Save source,Player player,Team team){this.source=source;this.player=player;this.team=team;}
+        public boolean switchesTeam(){return source.selector.unassigned()? !source.controlled().nbaTeams().contains(team) : source.selector.teamId!=team.id;}
     }
     public static final class Output {
         public final byte[] bytes;
@@ -70,6 +72,7 @@ public final class CareerEngine {
         public final long checksum;
         public final int changedBytes;
         Output(byte[] bytes,String filename,long checksum,int changedBytes){this.bytes=bytes;this.filename=filename;this.checksum=checksum;this.changedBytes=changedBytes;}
+        public Output renamed(String name){require(name.matches("[A-Za-z0-9_-]+\\.CMG"),"Invalid save filename.");return new Output(bytes,name,checksum,changedBytes);}
     }
     public static int u16(byte[] a,int i){return ((a[i]&255)<<8)|(a[i+1]&255);}
     public static int u32(byte[] a,int i){return ((a[i]&255)<<24)|((a[i+1]&255)<<16)|((a[i+2]&255)<<8)|(a[i+3]&255);}
@@ -155,7 +158,7 @@ public final class CareerEngine {
             if(!header(a,bit,3,id))break;
             byte[] r=at(a,bit,455);require(r.length>=34,"Truncated player record.");
             String first=str(a,pool,r,8),last=str(a,pool,r,4);
-            players.add(new Player(id,(first+" "+last).trim(),u16(r,32)));
+            players.add(new Player(id,(first+" "+last).trim(),last,u16(r,32)));
         }
         require(players.size()>=1000,"Unsupported player table length.");
         for(int id=0;id<150;id++){
@@ -172,13 +175,13 @@ public final class CareerEngine {
         if(career){
             for(int i=0;i+SELECTOR_MARKER.length+6<=a.length;i++){
                 if(!bytesAt(a,i,SELECTOR_MARKER))continue;
-                int off=i+SELECTOR_MARKER.length,p=u16(a,off),t=u32(a,off+2);
+                int off=i+SELECTOR_MARKER.length,p=u16(a,off),progress=u16(a,off+2),t=u16(a,off+4);
                 if(p>=players.size()||players.get(p).name.isEmpty())continue;
                 List<Team> ts=players.get(p).nbaTeams();
                 // 255 represents the fresh career's unresolved team selector. Accept only
                 // when the created player belongs to exactly one actual NBA team.
                 boolean valid=t==255?ts.size()==1:t>=0&&t<30&&teams.get(t).members.contains(p);
-                if(valid){selector=new Selector(off,p,t);matches++;}
+                if(valid){selector=new Selector(off,p,t,progress);matches++;}
             }
             if(matches!=1)selector=null;
         }
@@ -222,16 +225,18 @@ public final class CareerEngine {
         require(career!=null&&career.selector!=null&&target!=null&&target.source==career,"No verified candidate.");
         require(target.team.members.contains(target.player.id),"Invalid target team.");
         byte[] out=career.data.clone();int off=career.selector.offset;
-        put16(out,off,target.player.id);put32(out,off+2,target.team.id);
+        // The upper word advances with career games. Do not clear it when switching players.
+        put16(out,off,target.player.id);put16(out,off+4,target.team.id);
         long crc=crc32(out);put32(out,0,(int)crc);
-        require(crc32(out)==(u32(out,0)&0xffffffffL)&&u16(out,off)==target.player.id&&u32(out,off+2)==target.team.id,"Output verification failed.");
+        require(crc32(out)==(u32(out,0)&0xffffffffL)&&u16(out,off)==target.player.id&&u16(out,off+2)==career.selector.progressWord&&u16(out,off+4)==target.team.id,"Output verification failed.");
         int changes=0;
         for(int i=0;i<out.length;i++)if(out[i]!=career.data[i]){
-            require(i<4||i>=off&&i<off+6,"Unexpected modification.");changes++;
+            require(i<4||i>=off&&i<off+2||i>=off+4&&i<off+6,"Unexpected modification.");changes++;
         }
-        String safe=target.player.name.replaceAll("[^a-zA-Z0-9]+","_").replaceAll("^_+|_+$","");
+        String safe=java.text.Normalizer.normalize(target.player.lastName,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+","").replaceAll("[^a-zA-Z0-9_-]+","_").replaceAll("^[_-]+|[_-]+$","");
         if(safe.isEmpty())safe="Player_"+target.player.id;
-        if(safe.length()>70)safe=safe.substring(0,70);
-        return new Output(out,safe+"_MyCareer.CMG",crc,changes);
+        if(safe.length()>40)safe=safe.substring(0,40);
+        if(safe.toUpperCase(Locale.ROOT).matches("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]"))safe+="Player";
+        return new Output(out,safe+".CMG",crc,changes);
     }
 }
