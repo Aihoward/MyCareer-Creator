@@ -25,9 +25,9 @@ public final class MainActivity extends Activity {
         MUTED=0xffbcb4be, ACCENT=0xffff6b78, ACCENT_INK=0xffffffff, AMBER=0xffffce87, ERROR=0xffffaaa2,
         PRIMARY=0xffc9213d, SECONDARY=0xff29262e, SUCCESS=0xfff4d5d8;
     private static final String AUTOSAVE_SETUP = "ONE-TIME SETUP BEFORE YOUR FIRST GAME: In NBA 2K14, load the generated career, save it under a NEW unused name using the in-game Save As option, exit MyCareer and reload that new save. This workaround made autosave retain progression in the tested careers. You should not need a new file after every game. Keep the original until you confirm the next opponent, record and stats survive autosave and reload.";
-    private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. If your new save's animations are missing, copy (do not move) the matching generated career INI in each installed SLAM mod's rosters folder to the exact new CMG filename plus .ini. Do not overwrite unrelated INIs. See How to use.";
+    private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. After Save As, if animations are missing, close NBA 2K14 and use Copy SLAM INIs to Save As name in Career tools. It copies matching existing INIs to the exact new CMG name without overwriting. If the game folder is not exposed, see How to use for manual copying.";
     private static String firstGameSetup(boolean slam){return AUTOSAVE_SETUP+(slam?"\n\n"+SLAM_SAVE_AS:"");}
-    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PAGE=24;
+    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PAGE=24;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private CareerEngine.Save roster,career;
     private CareerEngine.Player picked;
@@ -40,6 +40,10 @@ public final class MainActivity extends Activity {
     private Uri sigUri,gotoUri;
     private String rosterFilename,exportedMime="application/octet-stream";
     private Uri rosterUri,careerUri,exportedUri,savesTree,gameTree;
+    private SaveHealth.Report healthReport;
+    private String inspectedName,lastExportedCareer;
+    private Button inspectButton,compareButton,aliasButton;
+    private TextView healthStatus,aliasStatus;
     private TextView rosStatus,cmgStatus,compatStatus,selectedName,selectedInfo,validation,resultStatus,listCount;
     private Button rosButton,cmgButton,generate,previous,next,shareButton,sigButton,gotoButton,findAnimationsButton;
     private Switch slamSwitch;
@@ -107,7 +111,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.0.2",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v1.0.3 RC1",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -171,6 +175,18 @@ public final class MainActivity extends Activity {
         add(install,label("Full direct install is available only if Android exposes AppData/Roaming/2K Sports/NBA 2K14/Saves. Otherwise leave Saves unconfigured. A ZIP fallback is also available.",13,MUTED,false),0);
         add(body,install,12);
 
+        LinearLayout tools=panel();
+        add(tools,label("Career tools",19,TEXT,true),6);
+        add(tools,label("Check any career without changing your imported template or creating another save.",13,MUTED,false),8);
+        inspectButton=action("Inspect career (.CMG)",false);inspectButton.setOnClickListener(v->openFile(PICK_HEALTH));add(tools,inspectButton,4);
+        healthStatus=label("Checks the file structure, checksum, player, team and stored progress.",13,MUTED,false);add(tools,healthStatus,7);
+        compareButton=action("Compare with earlier career save",false);compareButton.setOnClickListener(v->openFile(PICK_EARLIER_HEALTH));add(tools,compareButton,12);
+        add(tools,label("SLAM Save As helper",16,TEXT,true),4);
+        add(tools,label("Close the game. Copy the original career's animation INIs to its new in-game filename. No roster or template import is needed.",13,MUTED,false),6);
+        aliasButton=action("Copy SLAM INIs to Save As name",false);aliasButton.setOnClickListener(v->showAliasDialog());add(tools,aliasButton,4);
+        aliasStatus=label("Select the game folder above to enable this tool.",13,MUTED,false);add(tools,aliasStatus,0);
+        add(body,tools,12);
+
         LinearLayout choose=panel();
         add(choose,label("Pick your player",19,TEXT,true),10);
         search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);search.setTextColor(TEXT);search.setHintTextColor(MUTED);
@@ -227,16 +243,17 @@ public final class MainActivity extends Activity {
         guideStep(steps,"7. Winlator: install animations + export CMG","Choose the game directory containing nba2k14.exe in Direct install. If Android hides the private Windows Saves folder, skip that optional setting. With SLAM enabled and matching INIs imported, tap Install animations + export CMG. Save the CMG to Downloads or a shared drive. The app installs the matching INIs into SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters. It uses the actual exported filename, including any numbered copy. Only the CMG needs to be transferred manually. Keep its filename unchanged.");
         guideStep(steps,"8. Other installation options","If Android can access the exact NBA 2K14 Saves folder, configure it for full direct install. Standard mode needs no SLAM and exports one CMG. If the game folder is not accessible, SLAM mode can export a ZIP containing the save, animation INIs and INSTALL.bat. Extract it and run INSTALL.bat inside the same Windows PC/container, or copy the files manually. Close the game first and never overwrite your original career.");
         guideStep(steps,"9. Play your new career","For manual CMG transfer, open the Windows file manager in the correct container and move the exported CMG into %APPDATA%\\2K Sports\\NBA 2K14\\Saves. Do not rename it independently of its matching animation INIs. If you used the ZIP fallback manually, also merge its SLAM folder into the game directory. Launch the game. "+AUTOSAVE_SETUP+" Coaches determine your role; you may start on the bench.");
-        guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game and duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
+        guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game. With your game folder selected, open Career tools and tap Copy SLAM INIs to Save As name. Enter the original generated CMG filename and the new exact in-game filename. Existing different assignments are never overwritten. If the game folder is inaccessible, manually duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
+        guideStep(steps,"11. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
         add(steps,label("If anything goes wrong",17,AMBER,true),5);
-        add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This is not fixed in v1.0.2. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
+        add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This remains unresolved in this preview; the autosave workaround is still needed. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
         scroll.addView(steps);
         new AlertDialog.Builder(this).setTitle("How to use MyCareer Creator").setView(scroll).setPositiveButton("Got it",null).show();
     }
     private void hideKeyboard(){View v=getCurrentFocus();if(v!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}
     private void setBusy(boolean value){
         busy=value;busyBar.setVisibility(value?View.VISIBLE:View.GONE);
-        rosButton.setEnabled(!value);cmgButton.setEnabled(!value);generate.setEnabled(!value&&ready());exportInstead.setEnabled(!value&&ready());installerZipButton.setEnabled(!value&&ready());refreshAnimationControls();refreshFolderControls();
+        rosButton.setEnabled(!value);cmgButton.setEnabled(!value);generate.setEnabled(!value&&ready());exportInstead.setEnabled(!value&&ready());installerZipButton.setEnabled(!value&&ready());refreshAnimationControls();refreshFolderControls();refreshToolControls();
     }
     private void openFile(int code){
         if(busy)return;hideKeyboard();
@@ -280,6 +297,7 @@ public final class MainActivity extends Activity {
         gameFolderStatus.setText(gameTree==null?"Only needed for SLAM animations":"Selected: "+DocumentsContract.getTreeDocumentId(gameTree));
         savesFolderStatus.setTextColor(savesTree==null?MUTED:SUCCESS);
         gameFolderStatus.setTextColor(gameTree==null?MUTED:SUCCESS);
+        refreshToolControls();
     }
     private boolean directReady(){return savesTree!=null&&(!slamEnabled()||gameTree!=null);}
     private boolean hybridReady(){return !directReady()&&slamEnabled()&&gameTree!=null;}
@@ -328,7 +346,62 @@ public final class MainActivity extends Activity {
         if(code==PICK_SAVE_TREE||code==PICK_GAME_TREE){importFolder(uri,data.getFlags(),code==PICK_SAVE_TREE);return;}
         if(code==PICK_ROSTER||code==PICK_CAREER){importFile(uri,code==PICK_CAREER);return;}
         if(code==PICK_SIG||code==PICK_GOTO){importAnimation(uri,code==PICK_SIG);return;}
+        if(code==PICK_HEALTH||code==PICK_EARLIER_HEALTH){inspectSave(uri,code==PICK_EARLIER_HEALTH);return;}
         if(code==SAVE_CAREER){writeOutput(uri);}
+    }
+    private void refreshToolControls(){
+        if(inspectButton==null)return;
+        inspectButton.setEnabled(!busy);
+        compareButton.setEnabled(!busy&&healthReport!=null&&healthReport.canCompare());
+        aliasButton.setEnabled(!busy&&gameTree!=null);
+    }
+    private void inspectSave(Uri uri,boolean earlier){
+        if(busy||(earlier&&(healthReport==null||!healthReport.canCompare())))return;
+        final SaveHealth.Report latest=healthReport;final String latestName=inspectedName;
+        setBusy(true);healthStatus.setTextColor(MUTED);healthStatus.setText("Checking save without editing it…");
+        worker.execute(()->{
+            try{
+                String name=displayName(uri);SaveHealth.Report report=SaveHealth.inspect(read(uri));
+                String comparison=earlier&&report.canCompare()?SaveHealth.compare(report,latest):null;
+                runOnUiThread(()->{if(destroyed)return;
+                    if(!earlier){healthReport=report;inspectedName=name;}
+                    String text=earlier?(comparison!=null?"Earlier: "+name+"\nLatest: "+latestName+"\n\n"+comparison:"Earlier file could not be compared.\n"+report.summary+"\n\nLatest selection retained: "+latestName):name+"\n\n"+report.summary;
+                    healthStatus.setText(text);
+                    healthStatus.setTextColor(report.status==SaveHealth.Status.INVALID?ERROR:report.status==SaveHealth.Status.UNSUPPORTED?AMBER:comparison!=null?MUTED:SUCCESS);
+                    setBusy(false);
+                });
+            }catch(Exception e){runOnUiThread(()->{if(destroyed)return;
+                if(!earlier){healthReport=null;inspectedName=null;}
+                healthStatus.setTextColor(ERROR);healthStatus.setText("Inspection failed: "+message(e)+(earlier?"\nLatest selection retained.":""));setBusy(false);});}
+        });
+    }
+    private void showAliasDialog(){
+        if(busy||gameTree==null)return;
+        hideKeyboard();
+        LinearLayout form=vertical();form.setPadding(dp(20),dp(6),dp(20),dp(6));
+        add(form,label("Copy exact matching INIs. Keep NBA 2K14 closed. Existing different files will not be overwritten.",14,MUTED,false),10);
+        add(form,label("Original generated career name",14,TEXT,true),4);
+        EditText from=new EditText(this);from.setSingleLine(true);from.setHint("Edwards.CMG");if(lastExportedCareer!=null)from.setText(lastExportedCareer);add(form,from,10);
+        add(form,label("New name from in-game Save As",14,TEXT,true),4);
+        EditText to=new EditText(this);to.setSingleLine(true);to.setHint("Edwards2.CMG");add(form,to,6);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Copy SLAM animations").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Copy INIs",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(click->{
+            try{
+                String source=AnimationAliases.careerName(from.getText().toString()),dest=AnimationAliases.careerName(to.getText().toString());
+                AnimationAliases.validateNames(source,dest);dialog.dismiss();installAlias(source,dest);
+            }catch(IllegalArgumentException e){to.setError(message(e));}
+        }));
+        dialog.show();
+    }
+    private void installAlias(String source,String dest){
+        if(busy||gameTree==null)return;
+        final Uri game=gameTree;setBusy(true);aliasStatus.setTextColor(MUTED);aliasStatus.setText("Checking source and destination INIs…");
+        worker.execute(()->{
+            try{
+                DirectInstaller.Result result=new DirectInstaller(getContentResolver()).aliasAnimations(game,source,dest);
+                runOnUiThread(()->{if(destroyed)return;aliasStatus.setTextColor(SUCCESS);aliasStatus.setText(result.filename+"\n"+result.summary+"\nReopen NBA 2K14 and load the new save.");setBusy(false);});
+            }catch(Exception e){runOnUiThread(()->{if(destroyed)return;aliasStatus.setTextColor(ERROR);aliasStatus.setText("Copy refused or failed: "+message(e));setBusy(false);});}
+        });
     }
     private void importFile(Uri uri,boolean isCareer){
         setBusy(true);TextView status=isCareer?cmgStatus:rosStatus;
@@ -510,6 +583,7 @@ public final class MainActivity extends Activity {
                 if(install){
                     DirectInstaller.Result installed=new DirectInstaller(getContentResolver()).install(saveDestination,gameDestination,out,sourceRoster,source,withSlam,sig,go);
                     runOnUiThread(()->{if(destroyed)return;setBusy(false);resultStatus.setTextColor(SUCCESS);
+                        if(withSlam)lastExportedCareer=installed.filename;
                         resultStatus.setText("Installed and verified: "+installed.filename+"\n"+installed.summary+"\n\n"+firstGameSetup(withSlam));});
                     return;
                 }
@@ -547,6 +621,7 @@ public final class MainActivity extends Activity {
                 final boolean savedVerified=verified;
                 final DirectInstaller.Result installed=hybrid?installer.installAnimations(gameDestination,name,sourceRoster,source,sig,go):null;
                 runOnUiThread(()->{if(destroyed)return;setBusy(false);exportedUri=uri;exportedMime=packed.mime;
+                    if(hybrid)lastExportedCareer=name;else if(!packed.animationFiles.isEmpty())lastExportedCareer=out.filename;
                     resultStatus.setTextColor(SUCCESS);resultStatus.setText((savedVerified?"Export verified: ":"Export written: ")+name+
                         "\n"+(hybrid?"SLAM animation INIs installed and verified.\n"+installed.summary+"\nCopy only "+name+" into %APPDATA%\\2K Sports\\NBA 2K14\\Saves inside your Windows container. Keep the filename.":packed.summary+(packed.mime.equals("application/zip")?"\nExtract the ZIP and follow its READ_ME.txt.":"\nTransfer the CMG to your Windows Saves folder."))+"\n\n"+firstGameSetup(hybrid||!packed.animationFiles.isEmpty()));
                     // The SAF URI can be shared without giving other apps broad storage access.

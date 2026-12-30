@@ -8,7 +8,8 @@ Goal: advance the code in isolated increments, reuse the existing private fixtur
 - [x] Prototype private-name reference containment in memory.
 - [x] Add a broad, read-only batch regression for all supported current-team players; validate outputs, refusal boundaries, filename collisions, and SLAM maps.
 - [ ] Investigate actual autosave destination/registration and separate native identity owner from presentation data. Only make a save-engine change if its layout and invariants are verified; never blindly transplant unknown career sections.
-- [ ] Add a read-only health check/report for imported saves (type, checksum, selected player/team/face and verified progress field). Make the known one-time native Save As path clear until a replacement is proven.
+- [x] Add a read-only health check/report for imported saves (type, checksum, selected player/team/face and verified progress field). Make the known one-time native Save As path clear until a replacement is proven.
+- [x] Add the optional exact-name SLAM Save As helper; no roster import or private Saves access required. Offline validation and signing passed; Android provider writes are not device-tested.
 - [ ] Candidate gate: as practical, test a new career, play one game, let autosave finish, exit/reload and verify record/opponent/stat changes, face/portrait, and CPU/player animations. If proposing a standalone autosave fix, a second autosaved game and comparison against the baseline are needed to show persistence. Prefer volunteer testing rather than asking the owner to replay many careers. A checksum or a simulated overwrite is not proof of native behavior.
 
 ## 1.1 — Convenience without changing the save engine

@@ -55,6 +55,26 @@ public final class DirectInstaller {
         if(found==null)throw new IOException("Missing "+name+" inside "+parent.name+".");
         return found;
     }
+    /** Absence is distinct from an inaccessible, duplicate, or wrong-type path. */
+    private Node optionalChild(Node parent,String name,boolean directory)throws IOException{
+        Node found=null;
+        for(Node n:children(parent))if(n.name.equalsIgnoreCase(name)){
+            if(found!=null||n.directory()!=directory)throw new IOException("Ambiguous or wrong type: "+name);
+            found=n;
+        }
+        return found;
+    }
+    private byte[] readIni(Node file)throws IOException{
+        try(InputStream in=resolver.openInputStream(file.uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IOException("Could not open "+file.name);
+            byte[] buf=new byte[16384];int n;
+            while((n=in.read(buf))!=-1){
+                if(out.size()+n>SlamAnimations.MAX_INI_SIZE)throw new IOException("Animation INI exceeds 1 MB.");
+                out.write(buf,0,n);
+            }
+            return out.toByteArray();
+        }
+    }
     private Set<String> names(Node n)throws IOException{
         Set<String> names=new LinkedHashSet<>();for(Node c:children(n))names.add(c.name);return names;
     }
@@ -158,6 +178,41 @@ public final class DirectInstaller {
                 writeNew(mods.get(e.getKey()),filename+".ini","application/octet-stream",e.getValue(),created);
             return new Result(filename,payload.summary);
         }catch(Exception e){throw rollback(created,filename,e);}
+    }
+    /**
+     * Copy matching career-specific INIs after the game's one-time Save As.
+     * Preflight both extensions before writing. Never opens Windows Saves or edits the originals.
+     */
+    public Result aliasAnimations(Uri gameTree,String source,String destination)throws IOException{
+        AnimationAliases.validateNames(source,destination);
+        validateGame(gameTree);
+        Node slam=child(root(gameTree),"SLAM",true);
+        Map<SlamAnimations.Kind,Node> dirs=new EnumMap<>(SlamAnimations.Kind.class);
+        Map<SlamAnimations.Kind,byte[]> copies=new EnumMap<>(SlamAnimations.Kind.class);
+        StringBuilder summary=new StringBuilder();
+        int found=0;
+        for(SlamAnimations.Kind kind:SlamAnimations.Kind.values()){
+            Node plugin=optionalChild(slam,kind.directory,true);
+            Node dir=plugin==null?null:optionalChild(plugin,"rosters",true);
+            Node original=dir==null?null:optionalChild(dir,source+".ini",false);
+            if(summary.length()>0)summary.append("\n");
+            summary.append(kind.directory).append(": ");
+            if(original==null){summary.append("no matching source INI; skipped");continue;}
+            found++;
+            byte[] bytes=readIni(original);
+            Node existing=optionalChild(dir,destination+".ini",false);
+            AnimationAliases.Decision decision=AnimationAliases.decide(kind,source,destination,bytes,existing==null?null:readIni(existing));
+            if(decision==AnimationAliases.Decision.ALREADY_MATCHES){summary.append("identical destination already exists");continue;}
+            if(!dir.canCreate())throw new IOException("The "+kind.directory+" rosters folder is not writable.");
+            dirs.put(kind,dir);copies.put(kind,bytes);summary.append("copied and verified");
+        }
+        if(found==0)throw new IOException("No matching career INI was found for "+source+". Check the original filename and game folder.");
+        List<Uri> created=new ArrayList<>();
+        try{
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:copies.entrySet())
+                writeNew(dirs.get(e.getKey()),destination+".ini","application/octet-stream",e.getValue(),created);
+            return new Result(destination,summary.toString());
+        }catch(Exception e){throw rollback(created,destination,e);}
     }
     private IOException rollback(List<Uri> created,String filename,Exception e){
         int left=0;

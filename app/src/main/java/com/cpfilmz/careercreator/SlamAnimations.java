@@ -38,6 +38,14 @@ public final class SlamAnimations {
             "Import a named .ROS roster first.");
         require(filename!=null&&filename.equalsIgnoreCase(rosterFilename+".ini"),
             "Choose the INI matching "+rosterFilename+".ini from SLAM/"+kind.directory+"/rosters/.");
+        return parseAssignments(bytes,filename,kind);
+    }
+    /** Same validation as roster INIs; only for an existing matching career-specific INI. */
+    static MapFile parseCareerIni(byte[] bytes,String careerName,Kind kind){
+        require(kind!=null&&InstallNames.isExportedCareerName(careerName),"Invalid career INI name.");
+        return parseAssignments(bytes,careerName+".ini",kind);
+    }
+    private static MapFile parseAssignments(byte[] bytes,String filename,Kind kind){
         require(bytes!=null&&bytes.length>0&&bytes.length<=MAX_INI_SIZE,"INI is empty or exceeds 1 MB.");
         String text;Charset encoding=StandardCharsets.UTF_8;
         try{text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
@@ -161,7 +169,7 @@ public final class SlamAnimations {
                 +"Merge the included SLAM folder into the folder containing nba2k14.exe. Back up any same-name files.\r\n"
                 +"Do not rename the CMG independently of the included INIs. Launch NBA 2K14, load the career, and check the animations. "
                 +"BEFORE YOUR FIRST GAME: In NBA 2K14, use Save As once to create a new unused career filename. Exit MyCareer and reload that new save. This one-time workaround made autosave retain progression in tested careers. After a game, let autosave finish, reload, and confirm the next opponent, record and stats. Keep original files backed up.\r\n"
-                +(enabled?"If animations are missing after Save As, close the game and copy the matching career INI(s) in each installed SLAM rosters folder to the exact new career filename plus .ini. Keep the originals and do not overwrite unrelated INIs.\r\n":"")
+                +(enabled?"If animations are missing after Save As, close the game and use Career tools > Copy SLAM INIs to Save As name, or manually copy the matching career INI(s) in each installed SLAM rosters folder to the exact new career filename plus .ini. Keep the originals and do not overwrite unrelated INIs.\r\n":"")
                 +(enabled?"SLAM and compatible animation mods must already be installed. Only the INIs you supplied are included, not the game or mods.\r\n":"Standard career: no SLAM or animation mods required.\r\n")+"\r\n"
                 +report+"\r\n";
             put(zip,"READ_ME.txt",readme.getBytes(StandardCharsets.UTF_8));

@@ -2,7 +2,15 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## Download — v1.0.2
+## v1.0.3 RC1 development preview
+
+[Download signed v1.0.3 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/research/v1.0.3/downloads/MyCareer_Creator_v1.0.3-rc.1.apk)
+
+This preview adds read-only career inspection, earlier-save comparison, and a no-overwrite SLAM Save As companion. It uses the existing app ID and signing identity (versionCode 9), so installing it updates the stable app; ordinary Android downgrades are not supported. Back up your saves. This is not a permanent fix for native autosave, selected identity, or portrait refresh. The known one-time in-game Save As remains required for the tested workaround. New Android UI and SAF write flows still need device verification.
+
+**Career tools:** Pick any CMG to inspect its checksum, selected slot, team, face and stored progress field. Optionally select an earlier save to compare with the latest one. No source files are altered, and the current generation template is unchanged. An increased progress field is not proof of an updated game record. For optional SLAM, close NBA 2K14, select the game folder, tap Copy SLAM INIs to Save As name, enter the original generated and new exact filenames, then copy. Both installed extension folders are preflighted before copying; existing identical files are skipped, conflicting files are refused, and only newly created files can be rolled back. No Windows Saves access is required.
+
+## Stable download — v1.0.2
 
 [Download MyCareer Creator v1.0.2 (signed Android APK)](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/main/downloads/MyCareer_Creator_v1.0.2.apk)
 
@@ -32,11 +40,13 @@ This is a tested workaround, not an engine-level fix or a guarantee for every ro
 4. For vanilla, leave SLAM off and export the CMG. For SLAM, choose the game folder containing nba2k14.exe, enable SLAM and tap Find matching INIs. Alternatively import one or both matching roster INIs yourself. Tap **Install animations + export CMG** and export to an accessible location. Matching INIs are installed into the selected game folder. SLAM and compatible animation mods must already be installed.
 5. Close the game. Copy the exported CMG into the Windows container's exact `%APPDATA%\2K Sports\NBA 2K14\Saves` folder, using its Windows file manager. Keep the exact filename; do not overwrite another career. If Android exposes the real Saves folder, full direct installation is optional. When direct installation isn't possible, use the ZIP fallback and its included instructions.
 6. Open the game and load the newly generated career. **Before playing the first game**, use the game's Save As option to create a new, unused career name. Exit MyCareer and reload the new file. You should not need to make a new file after every game. Let the next game autosave, exit and reload to verify that stats, record and opponent have updated.
-7. Optional SLAM: if animations do not carry over to the new filename, close NBA 2K14 and make a copy of the generated career-specific INI in each installed SLAM roster directory, named to match the new CMG (e.g. `Edwards2.CMG.ini`). Keep the old INIs, do not overwrite any unrelated file, and ensure SLAM itself is loaded at launch. Standard mode has no INI requirement.
+7. Optional SLAM: if animations do not carry over to the new filename, close NBA 2K14 and use Career tools > Copy SLAM INIs to Save As name in RC1, or manually make a copy of the generated career-specific INI in each installed SLAM roster directory, named to match the new CMG (e.g. `Edwards2.CMG.ini`). Keep the old INIs, do not overwrite any unrelated file, and ensure SLAM itself is loaded at launch. Standard mode has no INI requirement.
 
-The app does not reset existing draft or season progress, create missing cyberface/animation assets, or guarantee compatibility with every roster. The created MyPlayer may remain in the league. The game can initially display the original MyPlayer portrait and refresh it after a game; occasional identity/portrait mismatches have occurred. In a supplied Porter Jr. comparison, NBA 2K14 rewrote stored first/last-name strings shared by multiple players during Save As; this remains unresolved. Keep disposable templates and backups; the underlying saves engine is unchanged in this hotfix. Normal MyCareer coach decisions determine your starting role.
+The app does not reset existing draft or season progress, create missing cyberface/animation assets, or guarantee compatibility with every roster. The created MyPlayer may remain in the league. The game can initially display the original MyPlayer portrait and refresh it after a game; occasional identity/portrait mismatches have occurred. In a supplied Porter Jr. comparison, NBA 2K14 rewrote stored first/last-name strings shared by multiple players during Save As; this remains unresolved. Keep disposable templates and backups; the underlying save-generation engine is unchanged in this preview. Normal MyCareer coach decisions determine your starting role.
 
 ## Verification
+
+- RC1: the offline batch checked 519 eligible conversions, 30 destination teams, and 519 optional SLAM payloads. Three incompatible/ambiguous player entries were safely refused. New read-only diagnostics and SLAM alias planning checks passed against the supplied fixture corpus. Native autosave, game-run identity writes and the new Android SAF helper require separate live verification.
 
 - Owner-tested QOL2K conversions: Cooper Flagg, Victor Wembanyama and Anthony Edwards. Career/record/next-game progression and animation persistence verified in-game after save and reload. RC3 hybrid installation confirmed on Odin 3; Edwards' post-game portrait and interview showed the correct player.
 - Owner-tested vanilla roster import and Carmelo Anthony conversion/control without SLAM. Extended vanilla save/reload and season progression still need community testing.

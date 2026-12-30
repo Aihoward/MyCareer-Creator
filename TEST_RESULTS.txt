@@ -50,3 +50,21 @@ Pregame save changes 145,210 bytes, including shared player-name entries.
 Actual cause of initial autosave loss and game-written name changes not yet resolved.
 The hotfix changes version labels/instructions, result reminders and ZIP readme only;
 career generation, INI transfer and direct installation logic are unchanged.
+
+v1.0.3 RC1 — reliability tools (2026-12-30):
+PASS Read-only health inspection: real Porter progression pair, shared-name rewrite,
+     different controlled career rejection, fresh/unprogressed selector, invalid CRC,
+     invalid file type and truncation; original ROS and CMG bytes unchanged.
+PASS SLAM alias preflight: two extension types, identical target no-op, new target
+     copy decision, unsafe filenames, same-name and mismatched/malformed INI rejection.
+PASS Existing release smoke suite including byte-identical Flagg conversion,
+     all 744 + 89 SLAM assignments, collision handling, exact paths and ZIP layout.
+PASS Batch: 522 single-team roster entries; 519 eligible outputs (504 cross-team),
+     3 safe refusals, 30 teams fully re-parsed, 519 unique names and optional SLAM maps.
+PASS Identity lab: actual name rewrite and progress comparison, in-memory isolation,
+     CRC/space rejection. Experimental isolation NOT included in the app.
+PASS Android compilation, app versionCode 9 / versionName 1.0.3-rc.1, APK alignment,
+     matching release certificate and verified APK v2/v3 signatures.
+Pending: actual Android picker/SAF alias writes and rollback, native autosave cause,
+selected player identity and portrait. Stable 1.0.2 unchanged; no new gameplay
+test requested from the owner. This is a development preview, not a permanent fix.
