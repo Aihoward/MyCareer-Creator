@@ -55,3 +55,19 @@ The prototype is **not an established fix** for the selected player's name or na
 5. A permanent fix may ship only after first-game autosave, exit/reload, second-game autosave, correct stats/opponent/team record, correct selected face/name, unrelated player identity, and optional SLAM animations are verified. Coach-managed lineup progression is unchanged. Keep the one-time Save As guide until this gate passes. There is no local NBA 2K14 game runtime available to execute these gameplay tests, and the project owner is not being asked to test again; defer live verification to an appropriate test environment or volunteers.
 
 The lab is an engineering checkpoint, not a release candidate or an announcement of solved autosave.
+
+## Broad roster regression (added after owner verified 1.0.2)
+
+Run against a compatible progressed template and user-owned roster:
+
+```sh
+bash research/v1.0.3/run-batch.sh roster.ROS progressed.CMG
+# Optional QOL fixture includes the two matching SLAM INI entries:
+bash research/v1.0.3/run-batch.sh QOL2K.ROS progressed.CMG rosters.zip
+```
+
+The batch independently checks candidate eligibility for every named single-team roster entry before invoking the production generator. Every eligible output must match an independently constructed expected byte array, valid CRC, selected slot/team, unchanged progress, safe filename and standard export. A full reparse is performed for one output per destination team to compare all decoded player identities and team memberships against the source. The optional QOL SLAM fixture verifies both complete map contents and matched filenames on every output; it intentionally expects unchanged entries for this particular matched ROS/CMG pair. The collision allocator is exercised across the entire batch. No output saves or INIs are written.
+
+Latest run: **522 single-team entries, 519 eligible outputs, 504 cross-team conversions, 3 verified safe refusals** (two missing/ambiguous name-face matches, one different/ambiguous team). All 30 destination teams re-parsed, 519 unique filenames allocated, all 519 sets of optional SLAM payloads verified. Source ROS and CMG bytes unchanged. These are structural results, not 519 in-game playtests.
+
+Development and release sequence: see [ROADMAP.md](ROADMAP.md).

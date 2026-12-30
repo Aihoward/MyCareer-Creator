@@ -1,0 +1,37 @@
+# Rapid development plan: 1.0.3 → 1.1 → 1.2
+
+Goal: advance the code in isolated increments, reuse the existing private fixture corpus, and avoid requiring a new MyCareer playthrough for every feature. Target same-day development/preview builds where feasible, not an unconditional same-day stable release. Keep the verified 1.0.2 release available and do not merge experimental save-format changes until they are demonstrated safe.
+
+## 1.0.3 — Reliability first
+
+- [x] Compare the native Save As, generated and progressed saves; identify shared-name overwrite issue.
+- [x] Prototype private-name reference containment in memory.
+- [x] Add a broad, read-only batch regression for all supported current-team players; validate outputs, refusal boundaries, filename collisions, and SLAM maps.
+- [ ] Investigate actual autosave destination/registration and separate native identity owner from presentation data. Only make a save-engine change if its layout and invariants are verified; never blindly transplant unknown career sections.
+- [ ] Add a read-only health check/report for imported saves (type, checksum, selected player/team/face and verified progress field). Make the known one-time native Save As path clear until a replacement is proven.
+- [ ] Candidate gate: as practical, test a new career, play one game, let autosave finish, exit/reload and verify record/opponent/stat changes, face/portrait, and CPU/player animations. If proposing a standalone autosave fix, a second autosaved game and comparison against the baseline are needed to show persistence. Prefer volunteer testing rather than asking the owner to replay many careers. A checksum or a simulated overwrite is not proof of native behavior.
+
+## 1.1 — Convenience without changing the save engine
+
+Develop on a separate branch from a verified baseline, even while native save behavior is investigated.
+
+- Remember opted-in roster and template document choices and SLAM game folder across app launches with persisted Android document permissions; detect revoked/missing files and revalidate inputs.
+- Improve searchable player selection and team filters, preview identity/team/cyberface; only add overall/position when their fields are verified.
+- Support safe custom save names and consistent sidecar filenames, no accidental overwrites.
+- Batch creation/queue with a manifest and collision-safe names. Reuse one validated template, export each output incrementally, bound memory and storage use, report per-player results. Do not generate every player to the user's device by default.
+- Preserve standard/vanilla, optional SLAM, ZIP fallback, and manual CMG transfer for private Winlator saves.
+- Validate permissions and failure recovery on Android. Most tests are app interaction and byte/ZIP checks, not gameplay.
+
+## 1.2 — Career customization
+
+- First build a read-only inspector/editor foundation, with before/after preview, verified field boundaries, range checks, CRC, backup and save-as-new behavior.
+- Add only fields whose location, representation and persistence are established for a supported format. Candidate features include jersey number, attributes, tendencies, skill points and animation customization; not all are known yet or guaranteed for the first 1.2 build.
+- Team reassignment, starting lineup, original MyPlayer removal and embedded identity edits are high-risk; keep disabled until native-game behavior is shown correct. Never force a starting role in a way that corrupts the coach progression.
+- For SLAM, distinguish externally supplied animation assignment changes from native animation fields. Preserve optionality and avoid modifying existing INIs without consent/backup.
+
+## Testing and release workflow
+
+1. Run existing engine/SLAM regressions, the v1.0.3 identity lab, and new broad roster batch tests after each relevant change. Check fixture digests before/after; never upload fixtures or keys to the repository.
+2. Use unsigned/debug or properly labeled signed pre-release builds on separate branches for unverified features. Stable APK stays at the last verified version.
+3. Bundle UI tests into one short device session, and any necessary gameplay into one coordinated test per changed engine behavior (not one career per UI feature). Use the matching existing templates and a disposable new save; no need for the owner to repeatedly collect/send files. Vanilla native progression and SLAM-specific native behavior are separate verification cases, so volunteer coverage remains valuable.
+4. Build/sign with the existing release key, verify package/version/signature and publish a release only at the appropriate verification level. Maintain accurate release notes; avoid calling an untested engine modification a permanent fix.
