@@ -115,3 +115,27 @@ PASS Android compilation, versionCode 12 / versionName 1.1.0-rc.3, original
 certificate and v2/v3 verification. New dialog appearance is device-unverified;
 the underlying RC2 direct batch behavior is owner-confirmed. Stable remains
 1.0.2; no new gameplay testing requested.
+
+v1.2.0 RC1 — copy-only career editor:
+PASS 10 existing private CMG fixtures (original, generated, native-saved): each
+     no-op byte-identical; two field edits independently reparsed, CRC verified,
+     only authorized bits changed; selector/progress/team/player identities checked;
+     input bytes and files unchanged; invalid values and checksum refused.
+PASS 10 synthetic matching career INI/ZIP cases based on those controlled slots:
+     copy existing signature and go-to assignments, preserve all other entries
+     and target comment, refuse ambiguous key/mismatched name/face+SLAM and
+     source filename, confirm CMG inside ZIP and matching INI paths.
+Evidence for jersey mapping: 23/23 known original-roster numbers and 14/16
+     modern-roster reference numbers match the same 7-bit window (row+301);
+     modern values above 63 support 7 bits. Special values preserved as raw
+     codes, not editable. Native game persistence is not established.
+PASS Android build, alignment, original release certificate and v2/v3 signing.
+     Version code 13 / version name 1.2.0-rc.1.
+Not tested on device: new editor UI, provider writes, native edit persistence
+     and cached portraits. No native progression/autosave fix or starting role
+     change. Editor exports matching SLAM ZIP only; existing creator/batch
+     hybrid installer remains unchanged. Attributes/overall, tendencies, skill
+     points and native animation fields intentionally locked.
+PASS v1.1 convenience regressions rerun: 20-player maximum batch, three output
+     modes, collision safety, source preservation, attach SLAM to both earlier
+     CMGs (four INIs), conflict and partial failure handling.

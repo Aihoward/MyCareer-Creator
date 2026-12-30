@@ -105,6 +105,7 @@ public final class CareerEngine {
     private static boolean header(byte[] a,int bit,int tag,int row){
         return bitByte(a,bit)==1&&bitByte(a,bit+8)==tag&&bitByte(a,bit+16)==(row>>>8)&&bitByte(a,bit+24)==(row&255);
     }
+    static int locatePlayerTable(byte[] a){return findTable(a,3,PLAYER_STRIDE);}
     private static int findTable(byte[] a,int tag,int stride){
         int result=-1,limit=a.length*8-32;
         for(int p=0;p<=limit;p++){

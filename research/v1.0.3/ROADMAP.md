@@ -32,6 +32,8 @@ The v1.1 RC1 implementation caps the queue at 20 and returns an in-app per-playe
 - Team reassignment, starting lineup, original MyPlayer removal and embedded identity edits are high-risk; keep disabled until native-game behavior is shown correct. Never force a starting role in a way that corrupts the coach progression.
 - For SLAM, distinguish externally supplied animation assignment changes from native animation fields. Preserve optionality and avoid modifying existing INIs without consent/backup.
 
+**v1.2 RC1 implementation:** independent editor screen, controlled-player face ID and jersey value edits only, before/after confirmation, new-name-only export, exact bit-diff verification and CRC/reparse. Optional existing-career SLAM assignment copy with ambiguous-key refusals and matching-name ZIP. Native edit persistence, Android storage-provider behavior, attribute/overall/tendency/skill-point layout and direct SLAM installation from the editor remain future work. No new owner gameplay required.
+
 ## Testing and release workflow
 
 1. Run existing engine/SLAM regressions, the v1.0.3 identity lab, and new broad roster batch tests after each relevant change. Check fixture digests before/after; never upload fixtures or keys to the repository.

@@ -23,6 +23,24 @@ public final class SlamAnimations {
             this.kind=kind;this.filename=filename;this.assignments=entries;this.encoding=encoding;
         }
         public int count(){return assignments.size();}
+        // Editor only offers existing assignments. No invented IDs or unknown field order.
+        Map<String,String> entries(){return Collections.unmodifiableMap(assignments);}
+        byte[] editorCopy(String name,String target,String donor){
+            LinkedHashMap<String,String> copy=new LinkedHashMap<>(assignments);
+            if(donor!=null){
+                require(target!=null&&copy.containsKey(target)&&copy.containsKey(donor),"Select an existing, unambiguous animation assignment.");
+                // Preserve the destination player's comment, not the donor's name.
+                String original=copy.get(target),value=copy.get(donor).split(";",2)[0].trim();
+                int comment=original.indexOf(';');
+                copy.put(target,value+(comment<0?"":" "+original.substring(comment)));
+            }
+            StringBuilder out=new StringBuilder("; Career editor copy for "+name+"\r\n[Players]\r\n");
+            for(Map.Entry<String,String> entry:copy.entrySet())out.append(entry.getKey()).append('=').append(entry.getValue()).append("\r\n");
+            byte[] bytes=out.toString().getBytes(encoding);
+            MapFile verified=parseCareerIni(bytes,name,kind);
+            require(verified.assignments.equals(copy),"Animation copy failed verification.");
+            return bytes;
+        }
     }
     public static final class Export {
         public final byte[] bytes;

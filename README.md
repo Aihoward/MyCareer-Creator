@@ -2,6 +2,20 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v1.2 RC1 — Career editor preview
+
+[Download signed v1.2 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.1.apk)
+
+Version code 13, same package and release certificate. Includes all v1.1 features and RC3's clearer batch buttons. This is a development preview, not a replacement for the stable release.
+
+1. Open **Career tools → Open Career Editor (v1.2 preview)** and choose an existing, drafted CMG.
+2. The app shows the controlled player, team, stored progress, cyberface ID and jersey code. Enter an installed cyberface ID (the app does not install the face asset) or a jersey number 0–99. Leave special stored jersey codes unchanged.
+3. Optional SLAM: select the exact matching career-specific Name.CMG.ini from SLAM/SigExt/rosters and/or SLAM/GotoShotExt/rosters. Choose an existing assignment from that INI or keep the current one. Ambiguous or missing target assignments can be copied unchanged but cannot be edited. Do not combine changing the cyberface with imported SLAM maps.
+4. Enter a new filename, preview the changes, and choose a writable export folder. The app writes and verifies a new CMG (vanilla) or a ZIP containing the CMG and matching SLAM files. It refuses existing destination names. Transfer files to the indicated game folders after closing the game; Android may not expose the private Winlator Saves directory. The editor's optional SLAM export is ZIP-only in this preview; creation/batch hybrid direct install remains available from the main screen.
+5. Keep the original CMG and existing INIs. The established one-time in-game Save As workflow and exact-name SLAM alias helper still apply to newly exported saves.
+
+**Safety:** Editor edits only the controlled player's 16-bit cyberface and 7-bit jersey fields, plus checksum. The original byte array is immutable, edits are checked bit-by-bit, and a separate reparse verifies the selector, stored progress, player identities and team membership. The jersey field was inferred by matching 23 original-roster player numbers and 14 of 16 modern-roster reference numbers (two modern assignments differed); high-number values establish the need for seven bits. In-game persistence and cache behavior of the editor remain unverified. Editing attributes, overall, skill points, tendencies, native animations, team reassignment and starting role is intentionally not enabled. The existing creator engine, one-time Save As workaround and initial portrait limitations are unchanged.
+
 ## v1.1 RC3 development preview
 
 [Download signed v1.1 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.1/downloads/MyCareer_Creator_v1.1.0-rc.3.apk)
@@ -69,7 +83,7 @@ The app does not reset existing draft or season progress, create missing cyberfa
 
 - RC1: the offline batch checked 519 eligible conversions, 30 destination teams, and 519 optional SLAM payloads. Three incompatible/ambiguous player entries were safely refused. New read-only diagnostics and SLAM alias planning checks passed against the supplied fixture corpus. Native autosave, game-run identity writes and the new Android SAF helper require separate live verification.
 
-- Owner-tested QOL2K conversions: Cooper Flagg, Victor Wembanyama and Anthony Edwards. Career/record/next-game progression and animation persistence verified in-game after save and reload. RC3 hybrid installation confirmed on Odin 3; Edwards' post-game portrait and interview showed the correct player.
+- Owner-tested QOL2K conversions: Cooper Flagg, Victor Wembanyama and Anthony Edwards. Career/record/next-game progression and animation persistence verified in-game after save and reload. RC2 hybrid installation confirmed on Odin 3; Edwards' post-game portrait and interview showed the correct player.
 - Owner-tested vanilla roster import and Carmelo Anthony conversion/control without SLAM. Extended vanilla save/reload and season progression still need community testing.
 - Automated fixture tests: original inputs unchanged, byte-identical known-good career conversion, all 744 signature and 89 go-to shot assignments preserved, generic key validation, matching filenames, standard and ZIP export, progress and checksum checks. Actual behavior may differ on other devices or roster combinations.
 - Additional owner tests: Shai and Porter Jr. autosave worked after in-game Save As. The Porter pregame save had the same progression field as the original; the postgame autosaved file advanced that field. Exact cause of initial autosave failure remains unknown.

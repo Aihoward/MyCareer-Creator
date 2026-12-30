@@ -144,6 +144,15 @@ public final class DirectInstaller {
             if(at!=bytes.length)throw new IOException("Short write: "+name);
         }
     }
+    public Result exportEdit(Uri destination,CareerEditor.Output output)throws IOException{
+        Node dir=root(destination);if(!dir.canCreate())throw new IOException("Choose a writable export folder.");
+        // No automatic renaming: the chosen career and its sidecars must agree.
+        List<Uri> created=new ArrayList<>();
+        try{
+            writeNew(dir,output.filename,output.mime,output.bytes,created);
+            return new Result(output.filename,"New copy written and verified. Your original remains unchanged.");
+        }catch(Exception e){throw rollback(created,output.filename,e);}
+    }
     private EnumMap<SlamAnimations.Kind,Node> animationDirs(Uri gameTree,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
         validateGame(gameTree);Node game=root(gameTree);
         EnumMap<SlamAnimations.Kind,Node> mods=new EnumMap<>(SlamAnimations.Kind.class);
