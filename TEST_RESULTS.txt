@@ -102,3 +102,16 @@ New controls: explicit single/batch labels, tap queued rows to reopen single sav
      batch names and per-player results, attach SLAM to existing CMGs via multiselect.
 Real Android SAF provider and multiselect behavior still need device verification.
 No underlying career generation changes or claim of native autosave fix.
+
+v1.1.0 RC3 — batch export dialog clarity:
+OWNER PASS on RC2: reported that batch export created both CMGs and installed
+their matching INIs inside the selected SLAM game folder. The unstyled list
+options appeared to be plain text, leading to earlier confusion.
+RC3 replaces the list with a scrollable dialog, a prominent red primary button
+for direct SLAM + all CMGs, and a bordered secondary button for installer ZIPs,
+with destination descriptions and keyboard/controller focus. No generation,
+batch planning, writing, or animation logic changed.
+PASS Android compilation, versionCode 12 / versionName 1.1.0-rc.3, original
+certificate and v2/v3 verification. New dialog appearance is device-unverified;
+the underlying RC2 direct batch behavior is owner-confirmed. Stable remains
+1.0.2; no new gameplay testing requested.

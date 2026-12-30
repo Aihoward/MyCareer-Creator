@@ -121,7 +121,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.1 RC2",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v1.1 RC3",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -763,9 +763,30 @@ public final class MainActivity extends Activity {
         if(busy||queue.isEmpty())return;
         try{CareerBatch.validateQueue(queue,roster,career);}catch(IllegalArgumentException e){batchStatus.setTextColor(ERROR);batchStatus.setText(message(e));return;}
         if(slamEnabled()){
-            if(gameTree!=null)new AlertDialog.Builder(this).setTitle("Export all "+queue.size()+" queued players").setItems(new String[]{"Install SLAM INIs for all + export all CMGs","Export one matching SLAM ZIP per player"},(d,i)->confirmBatch(i==0?CareerBatch.Mode.HYBRID:CareerBatch.Mode.SLAM_ZIP)).setNegativeButton("Cancel",null).show();
+            if(gameTree!=null)showBatchOutputDialog();
             else confirmBatch(CareerBatch.Mode.SLAM_ZIP);
         }else confirmBatch(CareerBatch.Mode.CMG);
+    }
+    /** Real, focusable buttons with distinct visual treatments; no unstyled list items. */
+    private void showBatchOutputDialog(){
+        hideKeyboard();
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout box=vertical();box.setPadding(dp(20),dp(8),dp(20),dp(8));
+        add(box,label("Choose how to export all "+queue.size()+" queued careers.",14,TEXT,false),12);
+        Button direct=action("Install SLAM + export all CMGs",true);
+        direct.setMinHeight(dp(60));direct.setContentDescription("Install matching SLAM INIs for every queued player and export all CMGs");
+        add(box,direct,6);
+        add(box,label("Recommended for Winlator. INIs install in your selected game folder; only the CMGs go into the folder you choose next.",13,MUTED,false),18);
+        Button zip=action("Export matching SLAM ZIPs",false);
+        zip.setMinHeight(dp(60));zip.setBackground(focusBg(SECONDARY,ACCENT));zip.setContentDescription("Export one ZIP with CMG and matching SLAM INIs per queued player");
+        add(box,zip,6);
+        add(box,label("One installer ZIP per player, containing the CMG and matching INIs for manual installation.",13,MUTED,false),8);
+        scroll.addView(box);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Batch export method").setView(scroll).setNegativeButton("Cancel",null).create();
+        direct.setOnClickListener(v->{dialog.dismiss();confirmBatch(CareerBatch.Mode.HYBRID);});
+        zip.setOnClickListener(v->{dialog.dismiss();confirmBatch(CareerBatch.Mode.SLAM_ZIP);});
+        dialog.show();
+        direct.requestFocus();
     }
     private void confirmBatch(CareerBatch.Mode mode){
         String format=mode==CareerBatch.Mode.HYBRID?"Install matching animation INIs in your selected game folder and export individual CMGs.":mode==CareerBatch.Mode.SLAM_ZIP?"Export one matching installer ZIP (CMG + optional SLAM INIs) per player.":"Export individual standard CMGs.";
