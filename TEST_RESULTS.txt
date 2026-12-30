@@ -1,0 +1,17 @@
+MyCareer Creator 1.0.0 — automated verification
+JVM engine:
+PASS Anthony Edwards | Minnesota Timberwolves | face 19200 | 7 changed bytes
+PASS Cooper Flagg | Dallas Mavericks | face 19936 | 7 changed bytes
+PASS Victor Wembanyama | San Antonio Spurs | face 19600 | 7 changed bytes
+PASS Kyrie Irving | Dallas Mavericks | face 2122 | 7 changed bytes
+PASS Kevin Durant | Houston Rockets | face 1411 | 7 changed bytes
+PASS Edwards output is byte-for-byte identical to the in-game-confirmed test.
+PASS mismatch detection for 2014 reference saves; corrupt checksum; wrong file type.
+519 unique matching candidates; 3 ambiguous/nonmatching candidates excluded by candidate validation.
+APK:
+PASS AAPT2 build, ECJ Android-only compile check, D8 DEX generation, zipalign, apksigner APK v2/v3.
+PASS Manifest has zero declared permissions.
+App signature SHA-256: 2e78ea03fb37480e2fc816feb6a2558aa6e2ddfeda78df97e93b4e9df0d18a66
+APK SHA-256: d08f9a5fc72c31cac7283802a2dcf8b0abc617c0f3abfed0fed079f4f0fd3412
+Owner confirmed beta.2 works on actual Android hardware. v1.0.0 uses the unchanged save engine, original signing certificate and updated UI; physical-device testing of this specific build and individual in-game tests beyond prior Edwards file remain pending.
+PASS versionName 1.0.0; versionCode 3; existing beta signing certificate retained.

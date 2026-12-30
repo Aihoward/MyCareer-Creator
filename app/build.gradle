@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.cpfilmz.careercreator'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.cpfilmz.careercreator'
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName '1.0.0'
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
