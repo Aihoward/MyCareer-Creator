@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private static final String AUTOSAVE_SETUP = "ONE-TIME SETUP BEFORE YOUR FIRST GAME: In NBA 2K14, load the generated career, save it under a NEW unused name using the in-game Save As option, exit MyCareer and reload that new save. This workaround made autosave retain progression in the tested careers. You should not need a new file after every game. Keep the original until you confirm the next opponent, record and stats survive autosave and reload.";
     private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. After Save As, if animations are missing, close NBA 2K14 and use Copy SLAM INIs to Save As name in Career tools. It copies matching existing INIs to the exact new CMG name without overwriting. If the game folder is not exposed, see How to use for manual copying.";
     private static String firstGameSetup(boolean slam){return AUTOSAVE_SETUP+(slam?"\n\n"+SLAM_SAVE_AS:"");}
-    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PICK_BATCH_FOLDER=110,PAGE=24;
+    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PICK_BATCH_FOLDER=110,PICK_ATTACH_BATCH=111,PAGE=24;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private CareerEngine.Save roster,career;
     private CareerEngine.Player picked;
@@ -46,7 +46,7 @@ public final class MainActivity extends Activity {
     private TextView healthStatus,aliasStatus;
     private RememberedInputs memory;
     private Switch rememberSwitch;
-    private Button forgetInputs,queueButton,batchButton,clearBatch;
+    private Button forgetInputs,queueButton,batchButton,clearBatch,attachBatchButton,jumpBatchButton;
     private EditText customName;
     private TextView rememberedStatus,batchStatus;
     private LinearLayout batchRows,batchPanel;
@@ -121,7 +121,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.1 RC1",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v1.1 RC2",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -237,7 +237,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);left.rightMargin=dp(6);pager.addView(previous,left);pager.addView(next,new LinearLayout.LayoutParams(0,-2,1));add(choose,pager,0);
         add(body,choose,12);
 
-        details=panel();add(details,label("Create save",19,TEXT,true),8);
+        details=panel();add(details,label("Create single save",19,TEXT,true),4);add(details,label("This section exports only the selected player. For multiple players, add each to the batch.",13,MUTED,false),8);
         selectedName=label("Select a player",22,TEXT,true);add(details,selectedName,3);
         selectedInfo=label("Their roster team, face ID and player slot will appear here.",14,MUTED,false);add(details,selectedInfo,10);
         validation=label("",13,MUTED,false);add(details,validation,10);
@@ -246,17 +246,21 @@ public final class MainActivity extends Activity {
         customName.setPadding(dp(12),dp(8),dp(12),dp(8));customName.setBackground(focusBg(BG,BORDER));add(details,customName,8);
         add(details,label("Letters, numbers, underscores or hyphens. .CMG is added automatically.",12,MUTED,false),8);
         generate=action("Generate MyCareer save",true);generate.setOnClickListener(v->confirmGenerate(directReady(),false,hybridReady()));add(details,generate,8);
-        queueButton=action("Add player to batch",false);queueButton.setOnClickListener(v->addToBatch());add(details,queueButton,8);
+        queueButton=action("Add player to batch",false);queueButton.setOnClickListener(v->addToBatch());add(details,queueButton,4);
+        jumpBatchButton=action("Open batch queue",false);jumpBatchButton.setOnClickListener(v->scroller.smoothScrollTo(0,batchPanel.getTop()));add(details,jumpBatchButton,8);
         exportInstead=action("Export instead",false);exportInstead.setOnClickListener(v->confirmGenerate(false));add(details,exportInstead,8);
         installerZipButton=action("Export Windows installer ZIP",false);installerZipButton.setOnClickListener(v->confirmGenerate(false,true));add(details,installerZipButton,8);
         resultStatus=label("",13,MUTED,false);add(details,resultStatus,8);
         shareButton=action("Share generated save",false);shareButton.setVisibility(View.GONE);shareButton.setOnClickListener(v->share());
         add(details,shareButton,0);add(body,details,12);
         batchPanel=panel();add(batchPanel,label("Batch creation",19,TEXT,true),4);
-        add(batchPanel,label("Select players and tap Add player to batch. One shared template, up to "+CareerBatch.LIMIT+" careers. Each file is verified and written separately.",13,MUTED,false),8);
+        add(batchPanel,label("Select players and tap Add player to batch. One shared template, up to "+CareerBatch.LIMIT+" careers. Tap a queued player to open Create single save. The batch exports only the players listed here.",13,MUTED,false),8);
         batchRows=vertical();add(batchPanel,batchRows,8);
         batchButton=action("Export queued careers",true);batchButton.setOnClickListener(v->chooseBatchMode());add(batchPanel,batchButton,6);
         clearBatch=action("Clear queue",false);clearBatch.setOnClickListener(v->{queue.clear();renderBatch();renderPlayers();});add(batchPanel,clearBatch,6);
+        add(batchPanel,label("Already exported without SLAM?",15,TEXT,true),4);
+        add(batchPanel,label("After enabling SLAM, choose the untouched CMGs from your earlier batch. Install matching INIs for every selected file without regenerating careers.",13,MUTED,false),6);
+        attachBatchButton=action("Add SLAM to existing CMGs",false);attachBatchButton.setOnClickListener(v->chooseAttachFiles());add(batchPanel,attachBatchButton,8);
         batchStatus=label("",13,MUTED,false);add(batchPanel,batchStatus,0);add(body,batchPanel,12);
         add(body,label("Use a disposable template. Career progress and normal coach decisions are preserved; your player can work toward the starting lineup. Cross-team conversion is experimental and the original created MyPlayer may remain. Unofficial utility. No game files or mods included.",12,MUTED,false),0);
         LinearLayout jump=horizontal();
@@ -290,7 +294,7 @@ public final class MainActivity extends Activity {
         guideStep(steps,"9. Play your new career","For manual CMG transfer, open the Windows file manager in the correct container and move the exported CMG into %APPDATA%\\2K Sports\\NBA 2K14\\Saves. Do not rename it independently of its matching animation INIs. If you used the ZIP fallback manually, also merge its SLAM folder into the game directory. Launch the game. "+AUTOSAVE_SETUP+" Coaches determine your role; you may start on the bench.");
         guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game. With your game folder selected, open Career tools and tap Copy SLAM INIs to Save As name. Enter the original generated CMG filename and the new exact in-game filename. Existing different assignments are never overwritten. If the game folder is inaccessible, manually duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
         guideStep(steps,"11. Remember files and custom names","The app can retain Android document permissions for imported files, including matching animation INIs, and reopen them on launch. If a file moves or permissions are revoked, choose it again. Turn remembering off or forget saved links at any time. Enter a custom filename before generating, or leave blank for the normal surname.");
-        guideStep(steps,"12. Batch creation","Select a player and tap Add player to batch; repeat for up to "+CareerBatch.LIMIT+" players. Choose Export queued careers and select a writable shared folder. Vanilla exports individual CMGs. With SLAM, choose paired INI installation plus CMGs or individual installer ZIPs. Keep the game closed; files are written without overwriting and each career still needs the one-time Save As setup.");
+        guideStep(steps,"12. Batch creation","Select a player and tap Add player to batch; repeat for up to "+CareerBatch.LIMIT+" players. Choose Export queued careers and select a writable shared folder. Vanilla exports individual CMGs. With SLAM, choose paired INI installation into the game folder plus CMGs in the export folder, or individual installer ZIPs. Tap any queued player to reopen the single save. If you forgot SLAM, enable it, import the matching INIs, and tap Add SLAM to existing CMGs to attach them without regenerating. Keep the game closed; files are written without overwriting and each career still needs the one-time Save As setup.");
         guideStep(steps,"13. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
         add(steps,label("If anything goes wrong",17,AMBER,true),5);
         add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This remains unresolved in this preview; the autosave workaround is still needed. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
@@ -395,6 +399,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==PICK_ATTACH_BATCH){handleAttachSelection(result,data);return;}
         if(result!=RESULT_OK||data==null||data.getData()==null){
             if(code==SAVE_CAREER){pending=null;pendingExport=null;pendingHybrid=false;resultStatus.setText("Export canceled. No save was written.");setBusy(false);}
             if(code==PICK_BATCH_FOLDER){pendingBatchMode=null;batchStatus.setText("Batch export canceled; queue retained.");setBusy(false);}
@@ -653,7 +658,7 @@ public final class MainActivity extends Activity {
             catch(IllegalArgumentException e){validation.setText(message(e));validation.setTextColor(AMBER);}
         }
         generate.setEnabled(ready()&&!busy);generate.setAlpha(ready()&&!busy?1f:.45f);
-        generate.setText(directReady()?"Install career":hybridReady()?"Install animations + export CMG":(slamEnabled()?"Generate MyCareer + SLAM ZIP":"Generate MyCareer save"));
+        generate.setText(directReady()?"Install selected player only":hybridReady()?"Export selected player + SLAM":(slamEnabled()?"Export selected player as SLAM ZIP":"Export selected player only"));
         exportInstead.setText(slamEnabled()?"Export ZIP instead":"Export CMG instead");
         exportInstead.setVisibility(directReady()||hybridReady()?View.VISIBLE:View.GONE);exportInstead.setEnabled(ready()&&!busy);
         installerZipButton.setVisibility(slamEnabled()?View.GONE:View.VISIBLE);installerZipButton.setEnabled(ready()&&!busy);refreshBatchControls();
@@ -666,7 +671,9 @@ public final class MainActivity extends Activity {
         queueButton.setEnabled(!busy&&ready()&&!inQueue(picked)&&queue.size()<CareerBatch.LIMIT);
         queueButton.setText(inQueue(picked)?"Player already queued":"Add player to batch");
         batchButton.setEnabled(!busy&&!queue.isEmpty()&&career!=null&&career.selector!=null&&career.selector.progressed()&&(!slamEnabled()||sigMap!=null||gotoMap!=null));
-        batchButton.setText("Export queued careers ("+queue.size()+")");
+        batchButton.setText("Export BATCH ("+queue.size()+")"+(slamEnabled()?" + SLAM":""));
+        jumpBatchButton.setText("Open batch queue ("+queue.size()+")");jumpBatchButton.setEnabled(!busy);
+        attachBatchButton.setEnabled(!busy&&canAttach());
         clearBatch.setEnabled(!busy&&!queue.isEmpty());
         if(batchRows!=null)for(int i=0;i<batchRows.getChildCount();i++){
             View child=batchRows.getChildAt(i);
@@ -680,10 +687,70 @@ public final class MainActivity extends Activity {
             LinearLayout row=horizontal();LinearLayout info=vertical();
             add(info,label(e.player.name,15,TEXT,true),2);info.addView(label(e.label()+" · "+e.player.teamLabel(),12,MUTED,false));
             row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            row.setBackground(focusBg(BG,BORDER));row.setPadding(dp(8),dp(4),dp(4),dp(4));
+            row.setClickable(true);row.setFocusable(true);row.setOnClickListener(v->openQueued(e));
+            info.setClickable(true);info.setOnClickListener(v->openQueued(e));info.setContentDescription("Open "+e.player.name+" in Create single save");
             Button remove=action("Remove",false);remove.setEnabled(!busy);remove.setOnClickListener(v->{if(busy)return;queue.remove(e);renderBatch();renderPlayers();});row.addView(remove);
             add(batchRows,row,4);
         }
         refreshBatchControls();
+    }
+    private void openQueued(CareerBatch.Entry entry){
+        if(busy||!queue.contains(entry))return;
+        hideKeyboard();picked=entry.player;customName.setText(entry.custom==null?"":entry.custom);clearExport();
+        renderPlayers();refreshSelected();scroller.post(()->scroller.smoothScrollTo(0,details.getTop()));
+    }
+    private boolean canAttach(){
+        return slamEnabled()&&gameTree!=null&&roster!=null&&career!=null&&career.selector!=null&&career.selector.progressed()
+            &&compatibility!=null&&compatibility.compatible&&(sigMap!=null||gotoMap!=null);
+    }
+    private void chooseAttachFiles(){
+        if(busy||!canAttach())return;
+        new AlertDialog.Builder(this).setTitle("Add SLAM to existing careers")
+            .setMessage("Select up to "+CareerBatch.LIMIT+" untouched .CMG exports from the currently imported template. Close NBA 2K14. The app will verify each career and install only its missing matching INIs into the chosen game folder, leaving the CMGs unchanged. Game-written or different-template saves are refused; use the Save As helper for those.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Select CMGs",(d,w)->{
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                setBusy(true);try{startActivityForResult(i,PICK_ATTACH_BATCH);}catch(ActivityNotFoundException e){setBusy(false);batchStatus.setText("No Android file picker available.");}
+            }).show();
+    }
+    private void handleAttachSelection(int result,Intent data){
+        if(result!=RESULT_OK||data==null){setBusy(false);batchStatus.setText("SLAM attachment canceled.");return;}
+        Set<Uri> unique=new LinkedHashSet<>();
+        if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++){
+            Uri u=data.getClipData().getItemAt(i).getUri();if(u!=null)unique.add(u);
+        }
+        if(data.getData()!=null)unique.add(data.getData());
+        if(unique.isEmpty()||unique.size()>CareerBatch.LIMIT||!canAttach()){
+            setBusy(false);batchStatus.setTextColor(ERROR);batchStatus.setText("Choose 1–"+CareerBatch.LIMIT+" CMGs with a matching template, SLAM INI and game folder.");return;
+        }
+        final List<Uri> files=new ArrayList<>(unique);final CareerEngine.Save ros=roster,src=career;final Uri game=gameTree;
+        final SlamAnimations.MapFile sig=sigMap,go=gotoMap;setBusy(true);
+        batchStatus.setTextColor(MUTED);batchStatus.setText("Verifying selected CMGs…");
+        worker.execute(()->{
+            int done=0;String error=null;StringBuilder log=new StringBuilder();String last=null;
+            try{
+                // Validate the whole selection before any INI write; no two files may share a destination.
+                List<String> names=new ArrayList<>();List<String> players=new ArrayList<>();Set<String> used=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for(Uri u:files){
+                    if(Thread.currentThread().isInterrupted()||destroyed)throw new InterruptedIOException("Attachment interrupted.");
+                    String name=displayName(u);if(!InstallNames.isExportedCareerName(name)||!used.add(name))throw new IOException("Invalid or duplicate CMG filename: "+name);
+                    CareerEngine.Player p=CareerBatch.verifyExisting(read(u),ros,src);names.add(name);players.add(p.name);
+                }
+                DirectInstaller installer=new DirectInstaller(getContentResolver());
+                for(int i=0;i<names.size();i++){
+                    if(Thread.currentThread().isInterrupted()||destroyed)throw new InterruptedIOException("Attachment interrupted.");
+                    String name=names.get(i);DirectInstaller.Result r=installer.attachVerifiedAnimations(game,name,ros,src,sig,go);
+                    done++;last=name;log.append(players.get(i)).append(" → ").append(name).append("\n").append(r.summary).append("\n");
+                }
+            }catch(Exception e){error=message(e);}
+            final int count=done;final String fail=error,lastName=last;
+            runOnUiThread(()->{if(destroyed)return;
+                if(lastName!=null)lastExportedCareer=lastName;setBusy(false);batchStatus.setTextColor(fail==null?SUCCESS:AMBER);
+                batchStatus.setText("SLAM attached/verified for "+count+" of "+files.size()+" existing careers.\n"+log+
+                    (fail==null?"Game-folder INIs verified; CMGs left unchanged.":"Stopped: "+fail+"\nCompleted INIs remain; no career files changed."));
+            });
+        });
     }
     private void addToBatch(){
         if(busy||!ready()||inQueue(picked)||queue.size()>=CareerBatch.LIMIT)return;
@@ -696,15 +763,17 @@ public final class MainActivity extends Activity {
         if(busy||queue.isEmpty())return;
         try{CareerBatch.validateQueue(queue,roster,career);}catch(IllegalArgumentException e){batchStatus.setTextColor(ERROR);batchStatus.setText(message(e));return;}
         if(slamEnabled()){
-            if(gameTree!=null)new AlertDialog.Builder(this).setTitle("Batch output").setItems(new String[]{"Install SLAM INIs + export CMGs","Export matching SLAM ZIPs"},(d,i)->confirmBatch(i==0?CareerBatch.Mode.HYBRID:CareerBatch.Mode.SLAM_ZIP)).setNegativeButton("Cancel",null).show();
+            if(gameTree!=null)new AlertDialog.Builder(this).setTitle("Export all "+queue.size()+" queued players").setItems(new String[]{"Install SLAM INIs for all + export all CMGs","Export one matching SLAM ZIP per player"},(d,i)->confirmBatch(i==0?CareerBatch.Mode.HYBRID:CareerBatch.Mode.SLAM_ZIP)).setNegativeButton("Cancel",null).show();
             else confirmBatch(CareerBatch.Mode.SLAM_ZIP);
         }else confirmBatch(CareerBatch.Mode.CMG);
     }
     private void confirmBatch(CareerBatch.Mode mode){
         String format=mode==CareerBatch.Mode.HYBRID?"Install matching animation INIs in your selected game folder and export individual CMGs.":mode==CareerBatch.Mode.SLAM_ZIP?"Export one matching installer ZIP (CMG + optional SLAM INIs) per player.":"Export individual standard CMGs.";
         long mib=(career.size()*(long)queue.size()+1048575)/1048576;
-        new AlertDialog.Builder(this).setTitle("Create "+queue.size()+" careers?")
-            .setMessage(format+"\nChoose a writable shared output folder. Allow about "+mib+" MiB or more. Existing files are not overwritten. Close NBA 2K14 first. The one-time in-game Save As setup still applies individually.")
+        StringBuilder names=new StringBuilder();
+        for(CareerBatch.Entry e:queue)names.append("\n• ").append(e.player.name);
+        new AlertDialog.Builder(this).setTitle("Create all "+queue.size()+" queued careers?")
+            .setMessage("Players:"+names+"\n\n"+format+(mode==CareerBatch.Mode.HYBRID?"\nThe export folder contains CMGs only. INIs go into SLAM/SigExt/rosters and/or SLAM/GotoShotExt/rosters in the selected game folder.":"")+"\nChoose a writable shared output folder. Allow about "+mib+" MiB or more. Existing files are not overwritten. Close NBA 2K14 first. The one-time in-game Save As setup still applies individually.")
             .setNegativeButton("Cancel",null).setPositiveButton("Choose folder",(d,w)->{
                 pendingBatchMode=mode;
                 // Lock inputs/queue while the folder picker is open.
@@ -721,28 +790,26 @@ public final class MainActivity extends Activity {
         final SlamAnimations.MapFile sig=sigMap,go=gotoMap;
         setBusy(true);batchStatus.setTextColor(MUTED);batchStatus.setText("Preparing batch…");
         worker.execute(()->{
-            List<CareerBatch.Entry> completed=new ArrayList<>();StringBuilder log=new StringBuilder();
-            String fail=null,last=null;
-            try{
-                CareerBatch.validateQueue(jobs,ros,src);
-                DirectInstaller installer=new DirectInstaller(getContentResolver());
-                for(CareerBatch.Entry entry:jobs){
-                    if(Thread.currentThread().isInterrupted()||destroyed)throw new InterruptedIOException("Batch interrupted.");
-                    int n=completed.size()+1;
-                    runOnUiThread(()->{if(!destroyed)batchStatus.setText("Creating "+n+"/"+jobs.size()+": "+entry.player.name);});
-                    CareerEngine.Candidate c=CareerEngine.candidate(ros,src,entry.player);
-                    CareerEngine.Output output=CareerBatch.generateVerified(src,c,entry.custom);
-                    DirectInstaller.Result result=installer.exportBatchItem(folder,game,output,ros,src,mode,sig,go);
-                    last=result.filename;completed.add(entry);log.append(entry.player.name).append(" → ").append(result.filename).append("\n");
-                }
-            }catch(Exception e){fail=message(e);}
-            final String problem=fail,lastName=last;
+            DirectInstaller installer=new DirectInstaller(getContentResolver());
+            CareerBatch.RunResult report=CareerBatch.run(jobs,ros,src,(entry,out)->{
+                DirectInstaller.Result result=installer.exportBatchItem(folder,game,out,ros,src,mode,sig,go);
+                return new CareerBatch.Completed(entry,result.filename,result.summary);
+            },(entry,n,total)->{
+                if(destroyed)throw new InterruptedIOException("Batch interrupted.");
+                runOnUiThread(()->{if(!destroyed)batchStatus.setText("Creating "+n+"/"+total+": "+entry.player.name);});
+            });
             runOnUiThread(()->{if(destroyed)return;
-                if(mode==CareerBatch.Mode.HYBRID&&lastName!=null)lastExportedCareer=lastName;
-                queue.removeAll(completed);setBusy(false);renderBatch();renderPlayers();
-                batchStatus.setTextColor(problem==null?SUCCESS:AMBER);
-                batchStatus.setText("Created "+completed.size()+" of "+jobs.size()+" careers.\n"+log+
-                    (problem==null?"All files written and verified.\n"+firstGameSetup(mode!=CareerBatch.Mode.CMG):"Stopped after first error: "+problem+"\nUnfinished players remain in the queue; completed files are preserved."));
+                StringBuilder log=new StringBuilder();boolean selectedDone=false;
+                for(CareerBatch.Completed c:report.completed){
+                    if(mode==CareerBatch.Mode.HYBRID)lastExportedCareer=c.filename;
+                    queue.remove(c.entry);if(c.entry.player==picked)selectedDone=true;
+                    log.append(c.entry.player.name).append(" → ").append(c.filename).append("\n").append(c.summary).append("\n");
+                }
+                if(selectedDone){picked=null;customName.setText("");clearExport();}
+                setBusy(false);renderBatch();renderPlayers();refreshSelected();
+                batchStatus.setTextColor(report.failure==null?SUCCESS:AMBER);
+                batchStatus.setText("Created "+report.completed.size()+" of "+jobs.size()+" queued careers.\n"+log+
+                    (report.failure==null?"All files written and verified.\n"+(mode==CareerBatch.Mode.HYBRID?"INIs installed in the selected game folder, not the export folder.\n":"")+firstGameSetup(mode!=CareerBatch.Mode.CMG):"Stopped after first error: "+report.failure+"\nUnfinished players remain in the queue; tap a player to open their single save."));
             });
         });
     }

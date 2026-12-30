@@ -231,19 +231,36 @@ public final class DirectInstaller {
         if(mode==CareerBatch.Mode.HYBRID)mods=animationDirs(gameTree,sig,go);
         List<Set<String>> taken=new ArrayList<>();
         for(Node dir:mods.values())taken.add(names(dir));
-        String careerName=CareerBatch.uniqueOutputName(out.filename,names(folder),taken);
-        CareerEngine.Output named=out.renamed(careerName);
-        SlamAnimations.Export packed=SlamAnimations.export(named,roster,career,mode==CareerBatch.Mode.SLAM_ZIP,sig,go);
-        SlamAnimations.AnimationPayload payload=mode==CareerBatch.Mode.HYBRID?SlamAnimations.prepare(careerName,roster,career,sig,go):null;
-        String expected=CareerBatch.storedName(careerName,mode);
-        if(!expected.equals(packed.filename))throw new IOException("Unexpected export filename.");
+        CareerBatch.Plan plan=CareerBatch.plan(out,roster,career,mode,sig,go,names(folder),taken);
         List<Uri> created=new ArrayList<>();
         try{
-            if(payload!=null)for(Map.Entry<SlamAnimations.Kind,byte[]> e:payload.files.entrySet())
-                writeNew(mods.get(e.getKey()),careerName+".ini","application/octet-stream",e.getValue(),created);
-            writeNew(folder,packed.filename,packed.mime,packed.bytes,created);
-            return new Result(packed.filename,payload==null?packed.summary:payload.summary);
-        }catch(Exception e){throw rollback(created,expected,e);}
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:plan.sidecars.entrySet())
+                writeNew(mods.get(e.getKey()),plan.careerName+".ini","application/octet-stream",e.getValue(),created);
+            writeNew(folder,plan.output.filename,plan.output.mime,plan.output.bytes,created);
+            return new Result(plan.output.filename,plan.summary);
+        }catch(Exception e){throw rollback(created,plan.output.filename,e);}
+    }
+    /** Attach only after the caller verified the selected CMG against the exact source template. */
+    public Result attachVerifiedAnimations(Uri gameTree,String name,CareerEngine.Save roster,CareerEngine.Save career,
+                                           SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        if(!InstallNames.isExportedCareerName(name))throw new IOException("Invalid exported CMG filename.");
+        EnumMap<SlamAnimations.Kind,Node> mods=animationDirs(gameTree,sig,go);
+        SlamAnimations.AnimationPayload payload=SlamAnimations.prepare(name,roster,career,sig,go);
+        Map<SlamAnimations.Kind,byte[]> existing=new EnumMap<>(SlamAnimations.Kind.class);
+        for(SlamAnimations.Kind kind:payload.files.keySet()){
+            Node old=optionalChild(mods.get(kind),name+".ini",false);
+            if(old!=null)existing.put(kind,readIni(old));
+        }
+        Map<SlamAnimations.Kind,byte[]> missing=CareerBatch.missingSidecars(payload.files,existing);
+        StringBuilder summary=new StringBuilder();
+        for(SlamAnimations.Kind kind:payload.files.keySet())
+            summary.append(kind.directory).append(missing.containsKey(kind)?": copied and verified\n":": identical INI already exists\n");
+        List<Uri> created=new ArrayList<>();
+        try{
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:missing.entrySet())
+                writeNew(mods.get(e.getKey()),name+".ini","application/octet-stream",e.getValue(),created);
+            return new Result(name,summary.toString().trim());
+        }catch(Exception e){throw rollback(created,name,e);}
     }
     public Result install(Uri savesTree,Uri gameTree,CareerEngine.Output output,CareerEngine.Save roster,
                           CareerEngine.Save career,boolean slam,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{

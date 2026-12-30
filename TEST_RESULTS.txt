@@ -86,3 +86,19 @@ Pending actual device: remembered links after restart/revocation, selecting batc
      owner-confirmed; the owner observed animations retained after native Save As
      but did not separately confirm the new alias-write flow or native autosave.
 No save-engine changes, native portrait/identity or permanent autosave fix.
+
+v1.1.0 RC2 — SLAM batch usability and existing-CMG attachment:
+Owner confirmed RC1 standard multi-player folder export, but reported ambiguous
+single-player vs batch SLAM controls and inability to add omitted SLAM to old batch.
+PASS exact production batch runner and plan using Edwards + Wembanyama fixture:
+     both CMGs and four matching INIs across simulated directories, shared filename
+     collision suffixes, and stop-on-error retaining completed item.
+PASS attaching both untouched previously exported careers: four matching INIs,
+     identical existing maps skipped, conflicts and altered/native saves refused;
+     original CMG bytes unchanged. All 20-player regression checks still pass.
+PASS Android compile, versionCode 11 / versionName 1.1.0-rc.2, original certificate
+     and APK v2/v3 signing/zip alignment.
+New controls: explicit single/batch labels, tap queued rows to reopen single save,
+     batch names and per-player results, attach SLAM to existing CMGs via multiselect.
+Real Android SAF provider and multiselect behavior still need device verification.
+No underlying career generation changes or claim of native autosave fix.
