@@ -84,6 +84,10 @@ public class ReleaseCandidateSmoke {
         reject(()->SlamAnimations.prepare("Flagg.CMG",roster,career,null,null),"no hybrid INIs");
         reject(()->SlamAnimations.prepare("Flagg.CMG",roster,career,gm,sm),"swapped hybrid INI kinds");
         System.out.println("PASS hybrid standalone CMG and standalone animation payloads, all assignments, actual chooser suffix, optional single INI and unsafe-name rejection");
+        String instructions=new String(z.get("READ_ME.txt"),StandardCharsets.UTF_8);
+        String vanillaInstructions=new String(standardZip.get("READ_ME.txt"),StandardCharsets.UTF_8);
+        check(instructions.contains("BEFORE YOUR FIRST GAME")&&instructions.contains("reload that new save")&&instructions.contains("copy the matching career INI"),"hotfix SLAM instructions");
+        check(vanillaInstructions.contains("BEFORE YOUR FIRST GAME")&&vanillaInstructions.contains("reload that new save")&&!vanillaInstructions.contains("copy the matching career INI"),"hotfix vanilla instructions");
         String batch=new String(z.get("INSTALL.bat"),StandardCharsets.US_ASCII);
         check(batch.contains("%APPDATA%")&&batch.contains("Flagg.CMG.ini")&&batch.contains("copy /-Y /B"),"installer is included with non-overwrite copying");
         check(InstallNames.unique("Flagg.CMG",Set.of(),List.of()).equals("Flagg.CMG"),"no collision");
