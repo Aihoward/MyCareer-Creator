@@ -222,6 +222,29 @@ public final class DirectInstaller {
         String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
         return new IOException(reason+(left>0?"\n"+left+" newly created file(s) may remain under "+filename+"; check before retrying.":"\nNo new installed files remain."),e);
     }
+    /** One batch item, fully preflighted and verified. Each item rolls back only its own new files. */
+    public Result exportBatchItem(Uri destination,Uri gameTree,CareerEngine.Output out,CareerEngine.Save roster,
+                                  CareerEngine.Save career,CareerBatch.Mode mode,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
+        Node folder=root(destination);
+        if(!folder.canCreate())throw new IOException("Choose a writable export folder.");
+        EnumMap<SlamAnimations.Kind,Node> mods=new EnumMap<>(SlamAnimations.Kind.class);
+        if(mode==CareerBatch.Mode.HYBRID)mods=animationDirs(gameTree,sig,go);
+        List<Set<String>> taken=new ArrayList<>();
+        for(Node dir:mods.values())taken.add(names(dir));
+        String careerName=CareerBatch.uniqueOutputName(out.filename,names(folder),taken);
+        CareerEngine.Output named=out.renamed(careerName);
+        SlamAnimations.Export packed=SlamAnimations.export(named,roster,career,mode==CareerBatch.Mode.SLAM_ZIP,sig,go);
+        SlamAnimations.AnimationPayload payload=mode==CareerBatch.Mode.HYBRID?SlamAnimations.prepare(careerName,roster,career,sig,go):null;
+        String expected=CareerBatch.storedName(careerName,mode);
+        if(!expected.equals(packed.filename))throw new IOException("Unexpected export filename.");
+        List<Uri> created=new ArrayList<>();
+        try{
+            if(payload!=null)for(Map.Entry<SlamAnimations.Kind,byte[]> e:payload.files.entrySet())
+                writeNew(mods.get(e.getKey()),careerName+".ini","application/octet-stream",e.getValue(),created);
+            writeNew(folder,packed.filename,packed.mime,packed.bytes,created);
+            return new Result(packed.filename,payload==null?packed.summary:payload.summary);
+        }catch(Exception e){throw rollback(created,expected,e);}
+    }
     public Result install(Uri savesTree,Uri gameTree,CareerEngine.Output output,CareerEngine.Save roster,
                           CareerEngine.Save career,boolean slam,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{
         validateSaves(savesTree);

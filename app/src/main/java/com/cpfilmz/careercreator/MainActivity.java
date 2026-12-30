@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private static final String AUTOSAVE_SETUP = "ONE-TIME SETUP BEFORE YOUR FIRST GAME: In NBA 2K14, load the generated career, save it under a NEW unused name using the in-game Save As option, exit MyCareer and reload that new save. This workaround made autosave retain progression in the tested careers. You should not need a new file after every game. Keep the original until you confirm the next opponent, record and stats survive autosave and reload.";
     private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. After Save As, if animations are missing, close NBA 2K14 and use Copy SLAM INIs to Save As name in Career tools. It copies matching existing INIs to the exact new CMG name without overwriting. If the game folder is not exposed, see How to use for manual copying.";
     private static String firstGameSetup(boolean slam){return AUTOSAVE_SETUP+(slam?"\n\n"+SLAM_SAVE_AS:"");}
-    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PAGE=24;
+    private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PICK_BATCH_FOLDER=110,PAGE=24;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private CareerEngine.Save roster,career;
     private CareerEngine.Player picked;
@@ -44,6 +44,15 @@ public final class MainActivity extends Activity {
     private String inspectedName,lastExportedCareer;
     private Button inspectButton,compareButton,aliasButton;
     private TextView healthStatus,aliasStatus;
+    private RememberedInputs memory;
+    private Switch rememberSwitch;
+    private Button forgetInputs,queueButton,batchButton,clearBatch;
+    private EditText customName;
+    private TextView rememberedStatus,batchStatus;
+    private LinearLayout batchRows,batchPanel;
+    private final List<CareerBatch.Entry> queue=new ArrayList<>();
+    private CareerBatch.Mode pendingBatchMode;
+    private boolean restoring=false;
     private TextView rosStatus,cmgStatus,compatStatus,selectedName,selectedInfo,validation,resultStatus,listCount;
     private Button rosButton,cmgButton,generate,previous,next,shareButton,sigButton,gotoButton,findAnimationsButton;
     private Switch slamSwitch;
@@ -56,7 +65,8 @@ public final class MainActivity extends Activity {
     private LinearLayout resultRows, details;
     private ProgressBar busyBar;
     private ScrollView scroller;
-    private boolean busy=false, destroyed=false, suppressFilter=false;
+    private boolean busy=false, suppressFilter=false;
+    private volatile boolean destroyed=false;
     private int page=0;
     private final List<String> filterLabels=new ArrayList<>();
     private final List<Integer> filterIds=new ArrayList<>();
@@ -64,8 +74,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        buildUI();
-        restoreFolders();refreshAll();
+        memory=new RememberedInputs(this);buildUI();
+        restoreFolders();refreshAll();renderBatch();restoreInputs();
     }
     @Override protected void onDestroy(){destroyed=true;worker.shutdownNow();super.onDestroy();}
     private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
@@ -111,7 +121,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.0.3 RC1",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v1.1 RC1",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -147,12 +157,28 @@ public final class MainActivity extends Activity {
         rosStatus=label("No roster imported",13,MUTED,false);add(inputs,rosStatus,12);
         cmgButton=action("Choose career template (.CMG)",false);cmgButton.setOnClickListener(v->openFile(PICK_CAREER));add(inputs,cmgButton,4);
         cmgStatus=label("No template imported",13,MUTED,false);add(inputs,cmgStatus,8);
-        compatStatus=label("",13,MUTED,false);add(inputs,compatStatus,0);add(body,inputs,12);
+        compatStatus=label("",13,MUTED,false);add(inputs,compatStatus,8);
+        rememberSwitch=new Switch(this);rememberSwitch.setText("Remember imported files");rememberSwitch.setTextColor(TEXT);rememberSwitch.setChecked(memory.enabled());add(inputs,rememberSwitch,4);
+        rememberedStatus=label("Keeps Android file access for your next launch. Files stay where you selected them.",12,MUTED,false);add(inputs,rememberedStatus,6);
+        forgetInputs=action("Forget remembered files",false);forgetInputs.setOnClickListener(v->{memory.clearAll();rememberedStatus.setText("Forgot saved file links. Current imports remain available this session.");});add(inputs,forgetInputs,0);
+        rememberSwitch.setOnCheckedChangeListener((v,on)->{
+            if(busy||restoring)return;
+            memory.setEnabled(on);
+            if(on){
+                if(rosterUri!=null)memory.remember(RememberedInputs.ROSTER,rosterUri);
+                if(careerUri!=null)memory.remember(RememberedInputs.CAREER,careerUri);
+                if(sigUri!=null)memory.remember(RememberedInputs.SIG,sigUri);else if(sigMap!=null)memory.setAuto(RememberedInputs.SIG,true);
+                if(gotoUri!=null)memory.remember(RememberedInputs.GOTO,gotoUri);else if(gotoMap!=null)memory.setAuto(RememberedInputs.GOTO,true);
+                memory.setSlam(slamEnabled());
+                rememberedStatus.setText("Remembering supported file links. Re-select any file Android won't retain.");
+            }else rememberedStatus.setText("File links removed. Current imports remain available this session.");
+        });
+        add(body,inputs,12);
 
         LinearLayout animations=panel();
         add(animations,label("Animation compatibility",19,TEXT,true),6);
         slamSwitch=new Switch(this);slamSwitch.setText("Use SLAM custom animations");slamSwitch.setTextColor(TEXT);
-        slamSwitch.setTextSize(15);slamSwitch.setChecked(false);add(animations,slamSwitch,6);
+        slamSwitch.setTextSize(15);slamSwitch.setChecked(memory.slam());add(animations,slamSwitch,6);
         add(animations,label("Optional. Leave off for standard or vanilla NBA 2K14. With SLAM, import the matching roster INIs.",13,MUTED,false),6);
         slamInputs=vertical();
         findAnimationsButton=action("Find matching INIs in game folder",false);findAnimationsButton.setOnClickListener(v->findAnimations());add(slamInputs,findAnimationsButton,8);
@@ -161,8 +187,8 @@ public final class MainActivity extends Activity {
         gotoButton=action("Choose GotoShotExt roster INI",false);gotoButton.setOnClickListener(v->openFile(PICK_GOTO));add(slamInputs,gotoButton,4);
         gotoStatus=label("Not imported",13,MUTED,false);add(slamInputs,gotoStatus,6);
         add(slamInputs,label("Import one or both files. With a game folder selected, INIs can be installed automatically. SLAM must already be installed in the game.",13,MUTED,false),0);
-        slamInputs.setVisibility(View.GONE);add(animations,slamInputs,0);add(body,animations,12);
-        slamSwitch.setOnCheckedChangeListener((v,on)->{slamInputs.setVisibility(on?View.VISIBLE:View.GONE);clearExport();refreshSelected();refreshAnimationControls();});
+        slamInputs.setVisibility(slamSwitch.isChecked()?View.VISIBLE:View.GONE);add(animations,slamInputs,0);add(body,animations,12);
+        slamSwitch.setOnCheckedChangeListener((v,on)->{slamInputs.setVisibility(on?View.VISIBLE:View.GONE);if(!restoring)memory.setSlam(on);clearExport();refreshSelected();refreshAnimationControls();});
 
         LinearLayout install=panel();
         add(install,label("Direct install",19,TEXT,true),4);
@@ -190,7 +216,7 @@ public final class MainActivity extends Activity {
         LinearLayout choose=panel();
         add(choose,label("Pick your player",19,TEXT,true),10);
         search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);search.setTextColor(TEXT);search.setHintTextColor(MUTED);
-        search.setHint("Search name or face ID");search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        search.setHint("Search name, team, face ID or slot");search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);search.setSelectAllOnFocus(false);
         search.setPadding(dp(12),dp(12),dp(12),dp(12));search.setBackground(focusBg(BG,BORDER));add(choose,search,9);
         search.addTextChangedListener(new TextWatcher(){
@@ -215,13 +241,32 @@ public final class MainActivity extends Activity {
         selectedName=label("Select a player",22,TEXT,true);add(details,selectedName,3);
         selectedInfo=label("Their roster team, face ID and player slot will appear here.",14,MUTED,false);add(details,selectedInfo,10);
         validation=label("",13,MUTED,false);add(details,validation,10);
+        add(details,label("Custom filename (optional)",14,TEXT,true),4);
+        customName=new EditText(this);customName.setSingleLine(true);customName.setTextColor(TEXT);customName.setHintTextColor(MUTED);customName.setHint("Default: player surname");
+        customName.setPadding(dp(12),dp(8),dp(12),dp(8));customName.setBackground(focusBg(BG,BORDER));add(details,customName,8);
+        add(details,label("Letters, numbers, underscores or hyphens. .CMG is added automatically.",12,MUTED,false),8);
         generate=action("Generate MyCareer save",true);generate.setOnClickListener(v->confirmGenerate(directReady(),false,hybridReady()));add(details,generate,8);
+        queueButton=action("Add player to batch",false);queueButton.setOnClickListener(v->addToBatch());add(details,queueButton,8);
         exportInstead=action("Export instead",false);exportInstead.setOnClickListener(v->confirmGenerate(false));add(details,exportInstead,8);
         installerZipButton=action("Export Windows installer ZIP",false);installerZipButton.setOnClickListener(v->confirmGenerate(false,true));add(details,installerZipButton,8);
         resultStatus=label("",13,MUTED,false);add(details,resultStatus,8);
         shareButton=action("Share generated save",false);shareButton.setVisibility(View.GONE);shareButton.setOnClickListener(v->share());
         add(details,shareButton,0);add(body,details,12);
+        batchPanel=panel();add(batchPanel,label("Batch creation",19,TEXT,true),4);
+        add(batchPanel,label("Select players and tap Add player to batch. One shared template, up to "+CareerBatch.LIMIT+" careers. Each file is verified and written separately.",13,MUTED,false),8);
+        batchRows=vertical();add(batchPanel,batchRows,8);
+        batchButton=action("Export queued careers",true);batchButton.setOnClickListener(v->chooseBatchMode());add(batchPanel,batchButton,6);
+        clearBatch=action("Clear queue",false);clearBatch.setOnClickListener(v->{queue.clear();renderBatch();renderPlayers();});add(batchPanel,clearBatch,6);
+        batchStatus=label("",13,MUTED,false);add(batchPanel,batchStatus,0);add(body,batchPanel,12);
         add(body,label("Use a disposable template. Career progress and normal coach decisions are preserved; your player can work toward the starting lineup. Cross-team conversion is experimental and the original created MyPlayer may remain. Unofficial utility. No game files or mods included.",12,MUTED,false),0);
+        LinearLayout jump=horizontal();
+        final View[] sections={inputs,choose,batchPanel,tools};String[] navNames={"Files","Players","Batch","Tools"};
+        for(int i=0;i<navNames.length;i++){
+            final View section=sections[i];Button b=action(navNames[i],false);b.setTextSize(12);b.setPadding(dp(4),dp(8),dp(4),dp(8));
+            b.setOnClickListener(v->{hideKeyboard();scroller.smoothScrollTo(0,section.getTop());});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i<navNames.length-1)lp.rightMargin=dp(4);jump.addView(b,lp);
+        }
+        LinearLayout.LayoutParams jp=new LinearLayout.LayoutParams(-1,-2);jp.bottomMargin=dp(12);body.addView(jump,1,jp);
         setContentView(root);
     }
     private void guideStep(LinearLayout box,String heading,String description){
@@ -244,7 +289,9 @@ public final class MainActivity extends Activity {
         guideStep(steps,"8. Other installation options","If Android can access the exact NBA 2K14 Saves folder, configure it for full direct install. Standard mode needs no SLAM and exports one CMG. If the game folder is not accessible, SLAM mode can export a ZIP containing the save, animation INIs and INSTALL.bat. Extract it and run INSTALL.bat inside the same Windows PC/container, or copy the files manually. Close the game first and never overwrite your original career.");
         guideStep(steps,"9. Play your new career","For manual CMG transfer, open the Windows file manager in the correct container and move the exported CMG into %APPDATA%\\2K Sports\\NBA 2K14\\Saves. Do not rename it independently of its matching animation INIs. If you used the ZIP fallback manually, also merge its SLAM folder into the game directory. Launch the game. "+AUTOSAVE_SETUP+" Coaches determine your role; you may start on the bench.");
         guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game. With your game folder selected, open Career tools and tap Copy SLAM INIs to Save As name. Enter the original generated CMG filename and the new exact in-game filename. Existing different assignments are never overwritten. If the game folder is inaccessible, manually duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
-        guideStep(steps,"11. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
+        guideStep(steps,"11. Remember files and custom names","The app can retain Android document permissions for imported files, including matching animation INIs, and reopen them on launch. If a file moves or permissions are revoked, choose it again. Turn remembering off or forget saved links at any time. Enter a custom filename before generating, or leave blank for the normal surname.");
+        guideStep(steps,"12. Batch creation","Select a player and tap Add player to batch; repeat for up to "+CareerBatch.LIMIT+" players. Choose Export queued careers and select a writable shared folder. Vanilla exports individual CMGs. With SLAM, choose paired INI installation plus CMGs or individual installer ZIPs. Keep the game closed; files are written without overwriting and each career still needs the one-time Save As setup.");
+        guideStep(steps,"13. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
         add(steps,label("If anything goes wrong",17,AMBER,true),5);
         add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This remains unresolved in this preview; the autosave workaround is still needed. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
         scroll.addView(steps);
@@ -253,12 +300,14 @@ public final class MainActivity extends Activity {
     private void hideKeyboard(){View v=getCurrentFocus();if(v!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}
     private void setBusy(boolean value){
         busy=value;busyBar.setVisibility(value?View.VISIBLE:View.GONE);
-        rosButton.setEnabled(!value);cmgButton.setEnabled(!value);generate.setEnabled(!value&&ready());exportInstead.setEnabled(!value&&ready());installerZipButton.setEnabled(!value&&ready());refreshAnimationControls();refreshFolderControls();refreshToolControls();
+        rosButton.setEnabled(!value);cmgButton.setEnabled(!value);generate.setEnabled(!value&&ready());exportInstead.setEnabled(!value&&ready());installerZipButton.setEnabled(!value&&ready());refreshAnimationControls();refreshFolderControls();refreshToolControls();refreshBatchControls();
+        rememberSwitch.setEnabled(!value);forgetInputs.setEnabled(!value);customName.setEnabled(!value);search.setEnabled(!value&&roster!=null);teamFilter.setEnabled(!value&&roster!=null);
     }
     private void openFile(int code){
         if(busy)return;hideKeyboard();
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(code==PICK_ROSTER||code==PICK_CAREER||code==PICK_SIG||code==PICK_GOTO)intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try{startActivityForResult(intent,code);}catch(ActivityNotFoundException e){toast("No compatible Android file picker is available.");}
     }
     private void openFolder(int code){
@@ -287,6 +336,8 @@ public final class MainActivity extends Activity {
     private void forgetFolders(){
         Uri s=savesTree,g=gameTree;savesTree=null;gameTree=null;
         getSharedPreferences("install_folders",MODE_PRIVATE).edit().clear().apply();
+        if(sigUri==null){sigMap=null;memory.setAuto(RememberedInputs.SIG,false);sigStatus.setText("Not imported");sigStatus.setTextColor(MUTED);}
+        if(gotoUri==null){gotoMap=null;memory.setAuto(RememberedInputs.GOTO,false);gotoStatus.setText("Not imported");gotoStatus.setTextColor(MUTED);}
         releaseFolder(s);releaseFolder(g);refreshFolderControls();
     }
     private void refreshFolderControls(){
@@ -314,7 +365,13 @@ public final class MainActivity extends Activity {
                 getContentResolver().takePersistableUriPermission(uri,mask);granted=true;
                 runOnUiThread(()->{if(destroyed)return;
                     Uri old=saves?savesTree:gameTree;
-                    if(saves)savesTree=uri;else gameTree=uri;
+                    if(saves)savesTree=uri;else{
+                        gameTree=uri;
+                        if(old!=null&&!old.equals(uri)){
+                            if(sigUri==null){sigMap=null;memory.setAuto(RememberedInputs.SIG,false);sigStatus.setText("Find matching INIs for the new game folder.");sigStatus.setTextColor(MUTED);}
+                            if(gotoUri==null){gotoMap=null;memory.setAuto(RememberedInputs.GOTO,false);gotoStatus.setText("Find matching INIs for the new game folder.");gotoStatus.setTextColor(MUTED);}
+                        }
+                    }
                     getSharedPreferences("install_folders",MODE_PRIVATE).edit().putString(saves?"saves":"game",uri.toString()).apply();
                     releaseFolder(old);setBusy(false);refreshSelected();refreshFolderControls();
                 });
@@ -340,9 +397,11 @@ public final class MainActivity extends Activity {
         super.onActivityResult(code,result,data);
         if(result!=RESULT_OK||data==null||data.getData()==null){
             if(code==SAVE_CAREER){pending=null;pendingExport=null;pendingHybrid=false;resultStatus.setText("Export canceled. No save was written.");setBusy(false);}
+            if(code==PICK_BATCH_FOLDER){pendingBatchMode=null;batchStatus.setText("Batch export canceled; queue retained.");setBusy(false);}
             return;
         }
         Uri uri=data.getData();
+        if(code==PICK_BATCH_FOLDER){startBatch(uri);return;}
         if(code==PICK_SAVE_TREE||code==PICK_GAME_TREE){importFolder(uri,data.getFlags(),code==PICK_SAVE_TREE);return;}
         if(code==PICK_ROSTER||code==PICK_CAREER){importFile(uri,code==PICK_CAREER);return;}
         if(code==PICK_SIG||code==PICK_GOTO){importAnimation(uri,code==PICK_SIG);return;}
@@ -403,6 +462,45 @@ public final class MainActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->{if(destroyed)return;aliasStatus.setTextColor(ERROR);aliasStatus.setText("Copy refused or failed: "+message(e));setBusy(false);});}
         });
     }
+    private void restoreInputs(){
+        if(!memory.enabled())return;
+        final Uri r=memory.get(RememberedInputs.ROSTER),c=memory.get(RememberedInputs.CAREER);
+        final Uri si=memory.get(RememberedInputs.SIG),gi=memory.get(RememberedInputs.GOTO);
+        final boolean autoSig=memory.auto(RememberedInputs.SIG),autoGo=memory.auto(RememberedInputs.GOTO);
+        if(r==null&&c==null){if(si!=null||gi!=null||autoSig||autoGo)memory.clearAnimations();return;}
+        restoring=true;setBusy(true);rememberedStatus.setText("Reopening and checking remembered files…");
+        final Uri game=gameTree;
+        worker.execute(()->{
+            CareerEngine.Save rs=null,cs=null;SlamAnimations.MapFile sm=null,gm=null;
+            String rn=null,cn=null,rosterError=null,careerError=null,sigError=null,goError=null;
+            if(r!=null)try{rn=displayName(r);rs=CareerEngine.parse(read(r),false);}catch(Exception e){rosterError=message(e);}
+            if(c!=null)try{cn=displayName(c);cs=CareerEngine.parse(read(c),true);}catch(Exception e){careerError=message(e);}
+            if(rs!=null){
+                DirectInstaller installer=new DirectInstaller(getContentResolver());
+                if(si!=null||autoSig)try{sm=si!=null?SlamAnimations.parse(read(si,SlamAnimations.MAX_INI_SIZE),displayName(si),rn,SlamAnimations.Kind.SIGNATURE):installer.findMap(game,rn,SlamAnimations.Kind.SIGNATURE);}catch(Exception e){sigError=message(e);}
+                if(gi!=null||autoGo)try{gm=gi!=null?SlamAnimations.parse(read(gi,SlamAnimations.MAX_INI_SIZE),displayName(gi),rn,SlamAnimations.Kind.GOTO):installer.findMap(game,rn,SlamAnimations.Kind.GOTO);}catch(Exception e){goError=message(e);}
+            }
+            final CareerEngine.Save fr=rs,fc=cs;final SlamAnimations.MapFile fs=sm,fg=gm;
+            final String rname=rn,cname=cn,re=rosterError,ce=careerError,se=sigError,ge=goError;
+            runOnUiThread(()->{
+                if(destroyed)return;
+                if(fr!=null){roster=fr;rosterUri=r;rosterFilename=rname;rosStatus.setText(rname+"\nChecksum valid · "+fr.players.size()+" player slots");rosStatus.setTextColor(SUCCESS);populateTeams();}
+                else if(r!=null){memory.clear(RememberedInputs.ROSTER);rosStatus.setText("Remembered roster unavailable: "+re);rosStatus.setTextColor(AMBER);}
+                if(fc!=null){career=fc;careerUri=c;cmgStatus.setText(cname+"\nChecksum valid · "+fc.players.size()+" player slots"+(fc.controlled()==null?"":"\nTemplate player: "+fc.controlled().name));cmgStatus.setTextColor(SUCCESS);}
+                else if(c!=null){memory.clear(RememberedInputs.CAREER);cmgStatus.setText("Remembered template unavailable: "+ce);cmgStatus.setTextColor(AMBER);}
+                if(fr==null)memory.clearAnimations();
+                else{
+                    if(fs!=null){sigMap=fs;sigUri=si;sigStatus.setText(fs.filename+"\n"+fs.count()+" player assignments");sigStatus.setTextColor(SUCCESS);}
+                    else if(si!=null||autoSig){memory.clear(RememberedInputs.SIG);memory.setAuto(RememberedInputs.SIG,false);sigStatus.setText("Re-select SigExt: "+se);sigStatus.setTextColor(AMBER);}
+                    if(fg!=null){gotoMap=fg;gotoUri=gi;gotoStatus.setText(fg.filename+"\n"+fg.count()+" player assignments");gotoStatus.setTextColor(SUCCESS);}
+                    else if(gi!=null||autoGo){memory.clear(RememberedInputs.GOTO);memory.setAuto(RememberedInputs.GOTO,false);gotoStatus.setText("Re-select GotoShotExt: "+ge);gotoStatus.setTextColor(AMBER);}
+                }
+                rememberedStatus.setText("Restored available file links. Missing, changed or incompatible files must be re-selected.");
+                restoring=false;setBusy(false);refreshAll();
+            });
+        });
+    }
+    private void resetQueue(){queue.clear();if(batchStatus!=null)batchStatus.setText("");renderBatch();}
     private void importFile(Uri uri,boolean isCareer){
         setBusy(true);TextView status=isCareer?cmgStatus:rosStatus;
         status.setTextColor(MUTED);status.setText("Reading and verifying selected file…");
@@ -412,8 +510,11 @@ public final class MainActivity extends Activity {
                 CareerEngine.Save save=CareerEngine.parse(read(uri),isCareer);
                 runOnUiThread(()->{
                     if(destroyed)return;
+                    resetQueue();
                     if(isCareer){career=save;careerUri=uri;}
                     else{roster=save;rosterUri=uri;rosterFilename=filename;clearAnimationImports();picked=null;page=0;populateTeams();}
+                    boolean saved=memory.remember(isCareer?RememberedInputs.CAREER:RememberedInputs.ROSTER,uri);
+                    if(memory.enabled())rememberedStatus.setText(saved?"File link remembered for your next launch.":"Imported for this session; Android did not retain this file link.");
                     String who=isCareer&&save.controlled()!=null?"\nTemplate player: "+save.controlled().name+
                         (save.selector.unassigned()?" (fresh career)": " · "+save.teams.get(save.selector.teamId).name):"";
                     status.setText(filename+"\nChecksum valid · "+save.players.size()+" player slots"+who);
@@ -422,6 +523,7 @@ public final class MainActivity extends Activity {
                 });
             }catch(Exception e){runOnUiThread(()->{
                 if(destroyed)return;
+                resetQueue();memory.clear(isCareer?RememberedInputs.CAREER:RememberedInputs.ROSTER);
                 if(isCareer){career=null;careerUri=null;}else{roster=null;rosterUri=null;rosterFilename=null;clearAnimationImports();picked=null;populateTeams();}
                 status.setText("Import rejected: "+message(e));status.setTextColor(ERROR);setBusy(false);refreshAll();
             });}
@@ -431,7 +533,7 @@ public final class MainActivity extends Activity {
         resultStatus.setText("");shareButton.setVisibility(View.GONE);exportedUri=null;
     }
     private void clearAnimationImports(){
-        sigMap=null;gotoMap=null;sigUri=null;gotoUri=null;
+        memory.clearAnimations();sigMap=null;gotoMap=null;sigUri=null;gotoUri=null;
         sigStatus.setText("Not imported");sigStatus.setTextColor(MUTED);
         gotoStatus.setText("Not imported");gotoStatus.setTextColor(MUTED);
     }
@@ -456,8 +558,8 @@ public final class MainActivity extends Activity {
             try{go=installer.findMap(game,expected,SlamAnimations.Kind.GOTO);}catch(Exception e){ge=message(e);}
             final SlamAnimations.MapFile foundSig=sig,foundGo=go;final String sigError=se,goError=ge;
             runOnUiThread(()->{if(destroyed)return;
-                if(foundSig!=null){sigMap=foundSig;sigUri=null;}
-                if(foundGo!=null){gotoMap=foundGo;gotoUri=null;}
+                if(foundSig!=null){sigMap=foundSig;sigUri=null;memory.clear(RememberedInputs.SIG);memory.setAuto(RememberedInputs.SIG,true);}
+                if(foundGo!=null){gotoMap=foundGo;gotoUri=null;memory.clear(RememberedInputs.GOTO);memory.setAuto(RememberedInputs.GOTO,true);}
                 sigStatus.setText(sigMap!=null?sigMap.filename+"\n"+sigMap.count()+" player assignments":sigError);
                 sigStatus.setTextColor(sigMap!=null?SUCCESS:AMBER);
                 gotoStatus.setText(gotoMap!=null?gotoMap.filename+"\n"+gotoMap.count()+" player assignments":goError);
@@ -477,11 +579,13 @@ public final class MainActivity extends Activity {
                 SlamAnimations.MapFile map=SlamAnimations.parse(read(uri,SlamAnimations.MAX_INI_SIZE),displayName(uri),expectedRoster,kind);
                 runOnUiThread(()->{if(destroyed)return;
                     if(sig){sigMap=map;sigUri=uri;}else{gotoMap=map;gotoUri=uri;}
+                    String role=sig?RememberedInputs.SIG:RememberedInputs.GOTO;memory.setAuto(role,false);memory.remember(role,uri);
                     status.setText(map.filename+"\n"+map.count()+" player assignments");status.setTextColor(SUCCESS);
                     setBusy(false);refreshSelected();
                 });
             }catch(Exception e){runOnUiThread(()->{if(destroyed)return;
                 if(sig){sigMap=null;sigUri=null;}else{gotoMap=null;gotoUri=null;}
+                String role=sig?RememberedInputs.SIG:RememberedInputs.GOTO;memory.clear(role);memory.setAuto(role,false);
                 status.setText("Import rejected: "+message(e));status.setTextColor(ERROR);
                 setBusy(false);refreshSelected();
             });}
@@ -512,7 +616,7 @@ public final class MainActivity extends Activity {
         for(CareerEngine.Player p:roster.players){
             List<CareerEngine.Team> teams=p.nbaTeams();if(p.name.isEmpty()||teams.size()!=1)continue;
             if(id>=0&&teams.get(0).id!=id)continue;
-            if(!q.isEmpty()&&!p.name.toLowerCase(Locale.ROOT).contains(q)&&!Integer.toString(p.face).contains(q)&&!p.teamLabel().toLowerCase(Locale.ROOT).contains(q))continue;
+            if(!q.isEmpty()&&!p.name.toLowerCase(Locale.ROOT).contains(q)&&!Integer.toString(p.face).contains(q)&&!p.teamLabel().toLowerCase(Locale.ROOT).contains(q)&&!Integer.toString(p.id).equals(q))continue;
             rows.add(p);
         }
         rows.sort(Comparator.comparing(p->p.name.toLowerCase(Locale.ROOT)));return rows;
@@ -528,10 +632,10 @@ public final class MainActivity extends Activity {
         for(int i=page*PAGE;i<Math.min((page+1)*PAGE,list.size());i++){
             CareerEngine.Player p=list.get(i);
             LinearLayout row=horizontal();row.setPadding(dp(12),dp(10),dp(12),dp(10));row.setBackground(focusBg(p==picked?0xff462231:BG,p==picked?ACCENT:BORDER));row.setFocusable(true);row.setClickable(true);
-            LinearLayout main=vertical();main.addView(label(p.name,16,TEXT,true));main.addView(label(p.teamLabel()+"  ·  Face "+p.face,12,MUTED,false));
+            LinearLayout main=vertical();main.addView(label(p.name,16,TEXT,true));main.addView(label(p.teamLabel()+"  ·  Face "+p.face+"  ·  Slot "+p.id+(inQueue(p)?"  ·  Queued":""),12,MUTED,false));
             row.addView(main,new LinearLayout.LayoutParams(0,-2,1));row.addView(label(p==picked?"✓":"›",20,p==picked?ACCENT:MUTED,true));
             row.setContentDescription(p.name+", "+p.teamLabel()+", cyberface "+p.face);
-            row.setOnClickListener(v->{if(busy)return;hideKeyboard();picked=p;resultStatus.setText("");shareButton.setVisibility(View.GONE);exportedUri=null;renderPlayers();refreshSelected();scroller.post(()->scroller.smoothScrollTo(0,details.getTop()));});
+            row.setOnClickListener(v->{if(busy)return;hideKeyboard();if(picked!=p)customName.setText("");picked=p;resultStatus.setText("");shareButton.setVisibility(View.GONE);exportedUri=null;renderPlayers();refreshSelected();scroller.post(()->scroller.smoothScrollTo(0,details.getTop()));});
             add(resultRows,row,5);
         }
     }
@@ -552,21 +656,110 @@ public final class MainActivity extends Activity {
         generate.setText(directReady()?"Install career":hybridReady()?"Install animations + export CMG":(slamEnabled()?"Generate MyCareer + SLAM ZIP":"Generate MyCareer save"));
         exportInstead.setText(slamEnabled()?"Export ZIP instead":"Export CMG instead");
         exportInstead.setVisibility(directReady()||hybridReady()?View.VISIBLE:View.GONE);exportInstead.setEnabled(ready()&&!busy);
-        installerZipButton.setVisibility(slamEnabled()?View.GONE:View.VISIBLE);installerZipButton.setEnabled(ready()&&!busy);
+        installerZipButton.setVisibility(slamEnabled()?View.GONE:View.VISIBLE);installerZipButton.setEnabled(ready()&&!busy);refreshBatchControls();
+    }
+    private boolean inQueue(CareerEngine.Player player){
+        if(player==null)return false;for(CareerBatch.Entry e:queue)if(e.player.id==player.id)return true;return false;
+    }
+    private void refreshBatchControls(){
+        if(batchButton==null)return;
+        queueButton.setEnabled(!busy&&ready()&&!inQueue(picked)&&queue.size()<CareerBatch.LIMIT);
+        queueButton.setText(inQueue(picked)?"Player already queued":"Add player to batch");
+        batchButton.setEnabled(!busy&&!queue.isEmpty()&&career!=null&&career.selector!=null&&career.selector.progressed()&&(!slamEnabled()||sigMap!=null||gotoMap!=null));
+        batchButton.setText("Export queued careers ("+queue.size()+")");
+        clearBatch.setEnabled(!busy&&!queue.isEmpty());
+        if(batchRows!=null)for(int i=0;i<batchRows.getChildCount();i++){
+            View child=batchRows.getChildAt(i);
+            if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)if(row.getChildAt(j) instanceof Button)row.getChildAt(j).setEnabled(!busy);}
+        }
+    }
+    private void renderBatch(){
+        if(batchRows==null)return;batchRows.removeAllViews();
+        if(queue.isEmpty())add(batchRows,label("No players queued.",13,MUTED,false),4);
+        for(CareerBatch.Entry e:queue){
+            LinearLayout row=horizontal();LinearLayout info=vertical();
+            add(info,label(e.player.name,15,TEXT,true),2);info.addView(label(e.label()+" · "+e.player.teamLabel(),12,MUTED,false));
+            row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            Button remove=action("Remove",false);remove.setEnabled(!busy);remove.setOnClickListener(v->{if(busy)return;queue.remove(e);renderBatch();renderPlayers();});row.addView(remove);
+            add(batchRows,row,4);
+        }
+        refreshBatchControls();
+    }
+    private void addToBatch(){
+        if(busy||!ready()||inQueue(picked)||queue.size()>=CareerBatch.LIMIT)return;
+        try{
+            queue.add(new CareerBatch.Entry(picked,customName.getText().toString()));renderBatch();renderPlayers();
+            batchStatus.setTextColor(MUTED);batchStatus.setText("Queued "+picked.name+". Select another player or export the queue.");
+        }catch(IllegalArgumentException e){customName.setError(message(e));}
+    }
+    private void chooseBatchMode(){
+        if(busy||queue.isEmpty())return;
+        try{CareerBatch.validateQueue(queue,roster,career);}catch(IllegalArgumentException e){batchStatus.setTextColor(ERROR);batchStatus.setText(message(e));return;}
+        if(slamEnabled()){
+            if(gameTree!=null)new AlertDialog.Builder(this).setTitle("Batch output").setItems(new String[]{"Install SLAM INIs + export CMGs","Export matching SLAM ZIPs"},(d,i)->confirmBatch(i==0?CareerBatch.Mode.HYBRID:CareerBatch.Mode.SLAM_ZIP)).setNegativeButton("Cancel",null).show();
+            else confirmBatch(CareerBatch.Mode.SLAM_ZIP);
+        }else confirmBatch(CareerBatch.Mode.CMG);
+    }
+    private void confirmBatch(CareerBatch.Mode mode){
+        String format=mode==CareerBatch.Mode.HYBRID?"Install matching animation INIs in your selected game folder and export individual CMGs.":mode==CareerBatch.Mode.SLAM_ZIP?"Export one matching installer ZIP (CMG + optional SLAM INIs) per player.":"Export individual standard CMGs.";
+        long mib=(career.size()*(long)queue.size()+1048575)/1048576;
+        new AlertDialog.Builder(this).setTitle("Create "+queue.size()+" careers?")
+            .setMessage(format+"\nChoose a writable shared output folder. Allow about "+mib+" MiB or more. Existing files are not overwritten. Close NBA 2K14 first. The one-time in-game Save As setup still applies individually.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose folder",(d,w)->{
+                pendingBatchMode=mode;
+                // Lock inputs/queue while the folder picker is open.
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                setBusy(true);try{startActivityForResult(i,PICK_BATCH_FOLDER);}catch(ActivityNotFoundException e){pendingBatchMode=null;setBusy(false);batchStatus.setText("No Android folder picker is available.");}
+            }).show();
+    }
+    private void startBatch(Uri folder){
+        final CareerBatch.Mode mode=pendingBatchMode;pendingBatchMode=null;
+        if(mode==null||queue.isEmpty()||career==null){setBusy(false);batchStatus.setText("Batch selection expired. Choose the queue again.");return;}
+        final List<CareerBatch.Entry> jobs=new ArrayList<>(queue);
+        final CareerEngine.Save src=career,ros=roster;final Uri game=gameTree;
+        final SlamAnimations.MapFile sig=sigMap,go=gotoMap;
+        setBusy(true);batchStatus.setTextColor(MUTED);batchStatus.setText("Preparing batch…");
+        worker.execute(()->{
+            List<CareerBatch.Entry> completed=new ArrayList<>();StringBuilder log=new StringBuilder();
+            String fail=null,last=null;
+            try{
+                CareerBatch.validateQueue(jobs,ros,src);
+                DirectInstaller installer=new DirectInstaller(getContentResolver());
+                for(CareerBatch.Entry entry:jobs){
+                    if(Thread.currentThread().isInterrupted()||destroyed)throw new InterruptedIOException("Batch interrupted.");
+                    int n=completed.size()+1;
+                    runOnUiThread(()->{if(!destroyed)batchStatus.setText("Creating "+n+"/"+jobs.size()+": "+entry.player.name);});
+                    CareerEngine.Candidate c=CareerEngine.candidate(ros,src,entry.player);
+                    CareerEngine.Output output=CareerBatch.generateVerified(src,c,entry.custom);
+                    DirectInstaller.Result result=installer.exportBatchItem(folder,game,output,ros,src,mode,sig,go);
+                    last=result.filename;completed.add(entry);log.append(entry.player.name).append(" → ").append(result.filename).append("\n");
+                }
+            }catch(Exception e){fail=message(e);}
+            final String problem=fail,lastName=last;
+            runOnUiThread(()->{if(destroyed)return;
+                if(mode==CareerBatch.Mode.HYBRID&&lastName!=null)lastExportedCareer=lastName;
+                queue.removeAll(completed);setBusy(false);renderBatch();renderPlayers();
+                batchStatus.setTextColor(problem==null?SUCCESS:AMBER);
+                batchStatus.setText("Created "+completed.size()+" of "+jobs.size()+" careers.\n"+log+
+                    (problem==null?"All files written and verified.\n"+firstGameSetup(mode!=CareerBatch.Mode.CMG):"Stopped after first error: "+problem+"\nUnfinished players remain in the queue; completed files are preserved."));
+            });
+        });
     }
     private void confirmGenerate(boolean install){confirmGenerate(install,false);}
     private void confirmGenerate(boolean install,boolean installerZip){confirmGenerate(install,installerZip,false);}
     private void confirmGenerate(boolean install,boolean installerZip,boolean hybrid){
         if(busy||!ready())return;
+        final String name;try{name=CareerBatch.customName(customName.getText().toString());}catch(IllegalArgumentException e){customName.setError(message(e));return;}
         new AlertDialog.Builder(this).setTitle("Create "+target.player.name+" career?")
             .setMessage("Team: "+target.team.name+"\nCyberface: "+target.player.faceFile()+
-                "\n\n"+(install?"Install directly into the configured game folders. Close NBA 2K14 first." :(hybrid?"Export one CMG, then install matching SLAM INIs directly into the game folder. Close NBA 2K14 first.":slamEnabled()?"Export: career + matching SLAM INIs in a ZIP.":(installerZip?"Export: career + Windows installer ZIP.":"Export: standard .CMG.")))+
+                "\nFilename: "+(name==null?"Default surname":name)+"\n\n"+(install?"Install directly into the configured game folders. Close NBA 2K14 first." :(hybrid?"Export one CMG, then install matching SLAM INIs directly into the game folder. Close NBA 2K14 first.":slamEnabled()?"Export: career + matching SLAM INIs in a ZIP.":(installerZip?"Export: career + Windows installer ZIP.":"Export: standard .CMG.")))+
                 "\nOriginal files are never edited. Career progress and coach decisions are preserved. The original created player may remain."+
                 (target.switchesTeam()?"\n\nCross-team progression passed with QOL2K/Wembanyama; other roster combinations are not guaranteed.":"")+
                 "\n\n"+firstGameSetup(slamEnabled()))
-            .setNegativeButton("Cancel",null).setPositiveButton(install||hybrid?"Continue":"Create copy",(d,w)->generateCopy(install,installerZip,hybrid)).show();
+            .setNegativeButton("Cancel",null).setPositiveButton(install||hybrid?"Continue":"Create copy",(d,w)->generateCopy(install,installerZip,hybrid,name)).show();
     }
-    private void generateCopy(boolean install,boolean installerZip,boolean hybrid){
+    private void generateCopy(boolean install,boolean installerZip,boolean hybrid,String name){
         if(busy||!ready())return;
         setBusy(true);CareerEngine.Save source=career, sourceRoster=roster;CareerEngine.Candidate candidate=target;
         final boolean withSlam=slamEnabled();final SlamAnimations.MapFile sig=sigMap,go=gotoMap;
@@ -574,12 +767,7 @@ public final class MainActivity extends Activity {
         resultStatus.setTextColor(MUTED);resultStatus.setText("Creating and checking save…");shareButton.setVisibility(View.GONE);
         worker.execute(()->{
             try{
-                CareerEngine.Output out=CareerEngine.generate(source,candidate);
-                // Independently re-parse the finished bytes; prevent valid CRC but wrong player/team.
-                CareerEngine.Save check=CareerEngine.parse(out.bytes,true);
-                if(check.selector==null||check.selector.playerId!=candidate.player.id||check.selector.teamId!=candidate.team.id
-                    ||check.selector.progressWord!=source.selector.progressWord||check.controlled().face!=candidate.player.face||!check.controlled().name.equals(candidate.player.name))
-                    throw new IOException("Re-parsed save did not match the selected player.");
+                CareerEngine.Output out=CareerBatch.generateVerified(source,candidate,name);
                 if(install){
                     DirectInstaller.Result installed=new DirectInstaller(getContentResolver()).install(saveDestination,gameDestination,out,sourceRoster,source,withSlam,sig,go);
                     runOnUiThread(()->{if(destroyed)return;setBusy(false);resultStatus.setTextColor(SUCCESS);

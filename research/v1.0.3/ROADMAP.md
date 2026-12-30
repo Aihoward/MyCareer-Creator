@@ -16,12 +16,14 @@ Goal: advance the code in isolated increments, reuse the existing private fixtur
 
 Develop on a separate branch from a verified baseline, even while native save behavior is investigated.
 
-- Remember opted-in roster and template document choices and SLAM game folder across app launches with persisted Android document permissions; detect revoked/missing files and revalidate inputs.
-- Improve searchable player selection and team filters, preview identity/team/cyberface; only add overall/position when their fields are verified.
-- Support safe custom save names and consistent sidecar filenames, no accidental overwrites.
-- Batch creation/queue with a manifest and collision-safe names. Reuse one validated template, export each output incrementally, bound memory and storage use, report per-player results. Do not generate every player to the user's device by default.
-- Preserve standard/vanilla, optional SLAM, ZIP fallback, and manual CMG transfer for private Winlator saves.
-- Validate permissions and failure recovery on Android. Most tests are app interaction and byte/ZIP checks, not gameplay.
+- [x] Remember opted-in roster and template document choices and SLAM game folder across app launches with persisted Android document permissions; detect revoked/missing files and revalidate inputs.
+- [x] Improve searchable player selection and team filters, preview identity/team/cyberface; only add overall/position when their fields are verified.
+- [x] Support safe custom save names and consistent sidecar filenames, no accidental overwrites.
+- [x] Batch creation/queue with a manifest and collision-safe names. Reuse one validated template, export each output incrementally, bound memory and storage use, report per-player results. Do not generate every player to the user's device by default.
+- [x] Preserve standard/vanilla, optional SLAM, ZIP fallback, and manual CMG transfer for private Winlator saves.
+- [ ] Validate permissions and failure recovery on Android. Most tests are app interaction and byte/ZIP checks, not gameplay.
+
+The v1.1 RC1 implementation caps the queue at 20 and returns an in-app per-player report (not a separate manifest file); it keeps position and overall hidden pending field verification. Signed preview and automated regression complete.
 
 ## 1.2 — Career customization
 

@@ -2,6 +2,19 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v1.1 RC1 development preview
+
+[Download signed v1.1 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.1/downloads/MyCareer_Creator_v1.1.0-rc.1.apk)
+
+**Preview only.** This build uses the same save-generation engine and signing identity as the prior version. The one-time in-game Save As workaround still applies; permanent native autosave and initial portrait/identity issues are unresolved. Version code 10 updates the installed app, and Android ordinarily disallows downgrades.
+
+- **Remember imported files:** after updating, select a roster and template once. Android's persisted document permissions allow them to be re-opened and validated at launch, along with matching manually selected SLAM INIs or previously discovered matching game-folder INIs. Nothing is uploaded or copied to private app storage; only document references and preferences are remembered. The toggle and Forget remembered files remove saved links without deleting any user files. Files moved, deleted, or no longer accessible must be selected again. Replacing the roster clears the previous animation imports and replacing either input clears the in-session batch queue.
+- **Player browser:** browse by name, team, face ID or exact slot, with team filters, queued indicators, and quick navigation to files, players, batch and career tools. Position and overall fields have not been verified and are not displayed.
+- **Custom filenames:** leave blank for the usual surname; otherwise enter 1–40 letters, digits, underscores or hyphens, with optional .CMG. Unsafe Windows names and paths are rejected.
+- **Batch creation:** select each player, optionally set a filename, and tap Add player to batch. Queue up to 20, then choose Export queued careers. Select a writable Android-visible folder once. Vanilla exports standalone CMGs. SLAM can install matching INIs directly to the selected game folder while exporting individual CMGs, or make separate installer ZIPs. Files are created only after preflight, written and read back per item; collision-safe suffixes are selected across the selected output folder and direct INI locations. An error stops processing, preserves completed files, and keeps unfinished players in the queue while the app remains open. Close NBA 2K14 first, allocate adequate storage, and continue using the one-time Save As guide for every career. Keep originals backed up; private Winlator Saves may still require manual CMG transfer.
+
+Offline validation covers the 20-player limit, valid/rejected names, duplicate players, three output formats, source preservation and existing conversions. Android document permission persistence and actual SAF writes/rollback have not been independently tested on a device. No new gameplay test is required for the owner.
+
 ## v1.0.3 RC1 development preview
 
 [Download signed v1.0.3 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/research/v1.0.3/downloads/MyCareer_Creator_v1.0.3-rc.1.apk)
@@ -45,6 +58,8 @@ This is a tested workaround, not an engine-level fix or a guarantee for every ro
 The app does not reset existing draft or season progress, create missing cyberface/animation assets, or guarantee compatibility with every roster. The created MyPlayer may remain in the league. The game can initially display the original MyPlayer portrait and refresh it after a game; occasional identity/portrait mismatches have occurred. In a supplied Porter Jr. comparison, NBA 2K14 rewrote stored first/last-name strings shared by multiple players during Save As; this remains unresolved. Keep disposable templates and backups; the underlying save-generation engine is unchanged in this preview. Normal MyCareer coach decisions determine your starting role.
 
 ## Verification
+
+- v1.1 RC1: automated 20-player maximum batch and all previous reliability/SLAM tests passed. Every candidate used identical baseline conversion bytes. The Android release key, package, version and signatures were verified; new Android provider behavior remains an on-device test item.
 
 - RC1: the offline batch checked 519 eligible conversions, 30 destination teams, and 519 optional SLAM payloads. Three incompatible/ambiguous player entries were safely refused. New read-only diagnostics and SLAM alias planning checks passed against the supplied fixture corpus. Native autosave, game-run identity writes and the new Android SAF helper require separate live verification.
 

@@ -68,3 +68,21 @@ PASS Android compilation, app versionCode 9 / versionName 1.0.3-rc.1, APK alignm
 Pending: actual Android picker/SAF alias writes and rollback, native autosave cause,
 selected player identity and portrait. Stable 1.0.2 unchanged; no new gameplay
 test requested from the owner. This is a development preview, not a permanent fix.
+
+v1.1.0 RC1 — convenience update (2026-12-30):
+PASS 20-player maximum queue: independent reparse and byte-identical baseline
+     output comparison for each player. Mixed standard, installer ZIP and hybrid
+     payloads; duplicate custom-name collision allocation; source files unchanged.
+PASS reserved/malformed names, empty/duplicate/oversized queues and fresh/unprogressed
+     template rejection. Case-insensitive collisions across CMG, ZIP, and sidecars.
+PASS all 1.0.3 reliability/alias fixtures and 1.0.2 conversion/SLAM regressions.
+PASS APK compilation, alignment, versionCode 10 / versionName 1.1.0-rc.1 and
+     original release certificate, v2/v3 signature verification.
+Implementation: Android document URI permission persistence, launch revalidation,
+     opt-out and forget links, quick navigation and player/slot search, custom names,
+     batch export with per-career readback, no-overwrite creation and rollback.
+Pending actual device: remembered links after restart/revocation, selecting batch
+     folder and provider-specific writes/rollback. The 1.0.3 preview's inspector was
+     owner-confirmed; the owner observed animations retained after native Save As
+     but did not separately confirm the new alias-write flow or native autosave.
+No save-engine changes, native portrait/identity or permanent autosave fix.
