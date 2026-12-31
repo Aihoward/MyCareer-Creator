@@ -14,13 +14,13 @@ public final class FaceScanReport {
     private static String crc(long n){return n<0?"unknown":String.format(Locale.ROOT,"%08x",n);}
     private static String hex(byte[] data){if(data==null)return "";StringBuilder b=new StringBuilder();for(byte n:data)b.append(String.format(Locale.ROOT,"%02x",n&255));return b.toString();}
     private static String key(FaceSync.Player p){return FaceSync.key(p.name)+"|"+p.face;}
-    public static void write(Writer w,String rosterName,String packName,boolean zip,FacePack.Catalog c,ZipDirectoryProbe.Result central,List<FaceSync.Player> players,Set<Integer> installed,AutoFaceSync.Plan plan,boolean all,boolean sameIds,long available)throws IOException{
-        line(w,"MYCAREER CREATOR v2.0 RC3 — FACESCAN DIAGNOSTIC REPORT");
+    public static void write(Writer w,String rosterName,String packName,boolean zip,FacePack.Catalog c,ZipDirectoryProbe.Result central,List<FaceSync.Player> players,Set<Integer> installed,AutoFaceSync.Plan plan,boolean all,boolean sameIds,boolean preview,long available)throws IOException{
+        line(w,"MYCAREER CREATOR v2.0 RC4 — FACESCAN DIAGNOSTIC REPORT");
         line(w,"Read-only scan report. No face, roster or save content is included.");
         line(w,"roster",FacePack.basename(rosterName.replace('\\','/')));line(w,"pack",FacePack.basename(packName.replace('\\','/')));
-        line(w,"source_type",zip?"ZIP":"FOLDER");line(w,"source_archive_bytes",central==null?"unknown":number(central.bytes));line(w,"include_other_players",all);line(w,"same_id_selection_enabled",sameIds);line(w,"available_game_storage_bytes",number(available));
+        line(w,"source_type",zip?"ZIP":"FOLDER");line(w,"source_archive_bytes",central==null?"unknown":number(central.bytes));line(w,"include_other_players",all);line(w,"same_id_selection_enabled",sameIds);line(w,"inferred_selection_enabled",preview);line(w,"available_game_storage_bytes",number(available));
         line(w,"stream_entries",c.inventory.size());line(w,"usable_iff",c.assets.size());line(w,"embedded_maps",c.maps);line(w,"empty_or_oversized_iff",c.oversize);line(w,"nested_archives_not_opened",c.nested);line(w,"ignored_metadata",c.ignoredMetadata);
-        line(w,"named_or_manual_matches",plan.matches.size()-plan.idOnly);line(w,"same_id_candidates",plan.idOnly);line(w,"already_installed",plan.present);line(w,"unresolved",plan.unresolved.size());line(w,"ambiguous_target_slots",plan.ambiguous);
+        line(w,"named_or_manual_matches",plan.matches.size()-plan.idOnly-plan.preview);line(w,"inferred_cross_roster_matches",plan.preview);line(w,"same_id_candidates",plan.idOnly);line(w,"already_installed",plan.present);line(w,"unresolved",plan.unresolved.size());line(w,"ambiguous_target_slots",plan.ambiguous);
         if(central!=null){line(w,"central_directory_status",central.complete?"COMPLETE":"UNAVAILABLE",central.note);line(w,"zip64",central.complete?central.zip64:"unknown");line(w,"central_entries",central.complete?central.entries.size():"unknown");line(w,"central_vs_stream_differences",number(central.differences(c)));}
         line(w,"Note: usable means nonempty and within file-size limits, not verified appearance or game compatibility.");
         line(w,"Note: different numeric IDs require independent identity evidence; no mapping is invented.");

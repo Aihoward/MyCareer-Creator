@@ -2,6 +2,16 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.0 RC4 — Automatic cross-roster ID conversion
+
+[Download signed v2.0 RC4 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.4.apk)
+
+Version code 19, original package and signing certificate. On FaceScan Auto Sync, choose the target roster, ZIP (or extracted face folder) and game directory, then scan. The app automatically proposes cross-roster ID conversions from actual named preview image paths, complete preview/file groups, same-name/same-number anchors and a strongly supported ID shift learned across independent folders. It prefers a unique PC SD variant in the preview's folder rather than mixing platform-specific packs. No hardcoded roster or pack ID offsets or external roster required. Current team changes do not invalidate named-preview evidence. Unrelated or incomplete groups, conflicting explicit identities and uncertain shifts do not form automatic matches.
+
+Tap **Review automatic ID conversions**, choose **Include all** (or use the include switch), then install the missing faces as one batch. The original files and roster are protected: the app copies each selected asset with the target ID and verifies it, never overwriting existing IFFs. Inferred matches are labeled and require explicit batch approval; the app does not recognize IFF faces visually or establish an exact name/ID relation from anonymous files alone. Reports distinguish explicit matches from inferred matches. RC3's ZIP inventory and report remain available.
+
+Private owner-supplied archive inventory replay: 13 inferred SD conversions, 64,110,969 bytes, 144 unresolved, 1,082 already present. The identified shift is supported by 51 names across 28 folders in that inventory. This does not establish visual correctness or identify players absent from the pack's named previews. The actual archive bytes and Android installation are not tested here. Career generation, editing, batch, SLAM, backups and stable releases are unchanged.
+
 ## v2.0 RC3 — FaceScan read-only diagnostics
 
 [Download signed v2.0 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.3.apk)

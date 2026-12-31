@@ -5,26 +5,28 @@ import java.util.*;
 /** Identity evidence and collision-safe planning, independent of Android. */
 public final class AutoFaceSync {
     private AutoFaceSync(){}
-    public enum Kind { NAME, ID_ONLY, MANUAL }
+    public enum Kind { NAME, ID_ONLY, MANUAL, PREVIEW_PATTERN }
     public static final class Match{
-        public final FaceSync.Player player;public final FacePack.Asset source;public final Kind kind;
-        Match(FaceSync.Player p,FacePack.Asset source,Kind kind){this.player=p;this.source=source;this.kind=kind;}
+        public final FaceSync.Player player;public final FacePack.Asset source;public final Kind kind;private final String detail;
+        Match(FaceSync.Player p,FacePack.Asset source,Kind kind){this(p,source,kind,"");}
+        Match(FaceSync.Player p,FacePack.Asset source,Kind kind,String detail){this.player=p;this.source=source;this.kind=kind;this.detail=detail;}
         public String filename(){return "png"+player.face+".iff";}
-        public String evidence(){return kind==Kind.NAME?"Pack name/map":kind==Kind.ID_ONLY?"Same ID only — verify numbering":"Manually confirmed";}
+        public String evidence(){return kind==Kind.PREVIEW_PATTERN?detail:kind==Kind.NAME?"Pack name/map":kind==Kind.ID_ONLY?"Same ID only — verify numbering":"Manually confirmed";}
     }
     public static final class Plan{
         public final List<Match> matches;
         public final List<FaceSync.Player> eligible,unresolved;
-        public final int present,ambiguous,idOnly;
+        public final int present,ambiguous,idOnly,preview;
         public final Map<Integer,Suggestion> suggestions;
         public final long bytes;
         Plan(List<Match> matches,List<FaceSync.Player> eligible,List<FaceSync.Player> unresolved,int present,int ambiguous,Map<Integer,Suggestion> suggestions){
             this.matches=Collections.unmodifiableList(matches);this.eligible=Collections.unmodifiableList(eligible);this.unresolved=Collections.unmodifiableList(unresolved);
             this.present=present;this.ambiguous=ambiguous;this.suggestions=Collections.unmodifiableMap(suggestions);
-            int ids=0;long total=0;for(Match m:matches){if(m.kind==Kind.ID_ONLY)ids++;total+=m.source.size;}idOnly=ids;bytes=total;
+            int ids=0,pv=0;long total=0;for(Match m:matches){if(m.kind==Kind.ID_ONLY)ids++;if(m.kind==Kind.PREVIEW_PATTERN)pv++;total+=m.source.size;}idOnly=ids;preview=pv;bytes=total;
         }
-        public List<Match> selected(boolean sameIds){List<Match> out=new ArrayList<>();for(Match m:matches)if(sameIds||m.kind!=Kind.ID_ONLY)out.add(m);return out;}
-        public String summary(){return (matches.size()-idOnly)+" name-matched / manually confirmed • "+idOnly+" same-ID candidates\n"+present+" already installed • "+unresolved.size()+" unresolved • "+ambiguous+" ambiguous target slots skipped";}
+        public List<Match> selected(boolean sameIds){return selected(sameIds,false);}
+        public List<Match> selected(boolean sameIds,boolean previewMatches){List<Match> out=new ArrayList<>();for(Match m:matches)if((sameIds||m.kind!=Kind.ID_ONLY)&&(previewMatches||m.kind!=Kind.PREVIEW_PATTERN))out.add(m);return out;}
+        public String summary(){return (matches.size()-idOnly-preview)+" name-matched / manually confirmed • "+preview+" inferred cross-roster matches • "+idOnly+" same-ID candidates\n"+present+" already installed • "+unresolved.size()+" unresolved • "+ambiguous+" ambiguous target slots skipped";}
     }
     private static Set<String> claims(FacePack.Catalog catalog,FacePack.Asset asset,Set<String> names){
         Set<String> out=FacePack.pathNames(asset,names);
@@ -50,6 +52,10 @@ public final class AutoFaceSync {
             if(claim.size()==1)byName.computeIfAbsent(claim.iterator().next(),k->new ArrayList<>()).add(a);
             if(claim.isEmpty()&&a.numericOnly())byId.computeIfAbsent(a.id,k->new ArrayList<>()).add(a);
         }
+        Map<String,PreviewFaceMatcher.Link> previewLinks=PreviewFaceMatcher.infer(catalog,nameIds,idNames);
+        // An inferred mapping cannot override explicit names/maps or reuse a source linked elsewhere.
+        Map<Integer,Set<String>> previewOwners=new HashMap<>();
+        for(PreviewFaceMatcher.Link h:previewLinks.values())previewOwners.computeIfAbsent(h.asset.id,k->new HashSet<>()).add(h.name);
         Map<String,Integer> manualCount=new HashMap<>();for(String p:manual.values())manualCount.put(p,manualCount.getOrDefault(p,0)+1);
         List<Match> out=new ArrayList<>();List<FaceSync.Player> eligible=new ArrayList<>(),unresolved=new ArrayList<>();
         int present=0,ambiguous=0;Set<String> handled=new HashSet<>();Set<String> reserved=new HashSet<>(manual.values());
@@ -58,7 +64,7 @@ public final class AutoFaceSync {
             if(installed.contains(p.face)){present++;continue;}
             if(!FaceSync.validId(p.face)||nameIds.get(k).size()!=1||idNames.get(p.face).size()!=1){ambiguous++;continue;}
             eligible.add(p);
-            FacePack.Asset picked=null;Kind kind=Kind.NAME;String chosen=manual.get(p.face);
+            FacePack.Asset picked=null;Kind kind=Kind.NAME;String detail="";String chosen=manual.get(p.face);
             if(chosen!=null){
                 FacePack.Asset a=byPath.get(chosen);Set<String> e=evidence.get(chosen);
                 if(a!=null&&(a.id>0||FacePack.pathNames(a,Collections.singleton(k)).contains(k))&&manualCount.get(chosen)==1&&(e.isEmpty()||(e.size()==1&&e.contains(k)))){picked=a;kind=Kind.MANUAL;}
@@ -69,13 +75,25 @@ public final class AutoFaceSync {
                     // Conflicting map vs filename is not silently resolved.
                     named.removeIf(a->reserved.contains(a.path)||(declared!=null&&a.id>=0&&!declared.contains(a.id)));
                     picked=unique(named);
+                    if(picked==null&&declared==null&&byName.getOrDefault(k,Collections.emptyList()).isEmpty()){
+                        PreviewFaceMatcher.Link h=previewLinks.get(k);
+                        if(h!=null&&!reserved.contains(h.asset.path)&&previewOwners.get(h.asset.id).size()==1){
+                            Set<String> claim=evidence.get(h.asset.path);
+                            if(claim!=null&&(claim.isEmpty()||(claim.size()==1&&claim.contains(k)))){picked=h.asset;kind=Kind.PREVIEW_PATTERN;detail=h.evidence;}
+                        }
+                    }
                     if(picked==null&&byName.getOrDefault(k,Collections.emptyList()).isEmpty()&&declared==null){
-                        List<FacePack.Asset> same=new ArrayList<>(byId.getOrDefault(p.face,Collections.emptyList()));same.removeIf(a->reserved.contains(a.path));
+                        List<FacePack.Asset> same=new ArrayList<>(byId.getOrDefault(p.face,Collections.emptyList()));same.removeIf(a->reserved.contains(a.path)||(previewOwners.containsKey(a.id)&&!previewOwners.get(a.id).contains(k)));
                         picked=unique(same);kind=Kind.ID_ONLY;
                     }
                 }
             }
-            if(picked==null)unresolved.add(p);else out.add(new Match(p,picked,kind));
+            if(picked==null)unresolved.add(p);else out.add(new Match(p,picked,kind,detail));
+        }
+        Map<Integer,Set<String>> explicitSourceOwners=new HashMap<>();
+        for(Match m:out)if(m.kind!=Kind.PREVIEW_PATTERN&&m.source.id>=0)explicitSourceOwners.computeIfAbsent(m.source.id,x->new HashSet<>()).add(FaceSync.key(m.player.name));
+        Iterator<Match> it=out.iterator();while(it.hasNext()){
+            Match m=it.next();if(m.kind==Kind.PREVIEW_PATTERN&&explicitSourceOwners.containsKey(m.source.id)&&!explicitSourceOwners.get(m.source.id).equals(Collections.singleton(FaceSync.key(m.player.name)))){unresolved.add(m.player);it.remove();}
         }
         Comparator<FaceSync.Player> nameOrder=Comparator.comparing((FaceSync.Player p)->p.name,String.CASE_INSENSITIVE_ORDER);
         eligible.sort(nameOrder);unresolved.sort(nameOrder);out.sort(Comparator.comparing(m->m.player.name,String.CASE_INSENSITIVE_ORDER));

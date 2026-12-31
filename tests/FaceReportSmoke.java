@@ -27,7 +27,7 @@ public class FaceReportSmoke {
             Set<Integer> installed=Collections.singleton(99);
             AutoFaceSync.Plan plan=AutoFaceSync.plan(players,c,installed,true,Collections.emptyMap());
             check(plan.matches.isEmpty()&&plan.unresolved.size()==1&&plan.ambiguous==2,"zero-match report fixture");
-            StringWriter w=new StringWriter();FaceScanReport.write(w,"QOL2K.ROS","pack.zip",true,c,r,players,installed,plan,true,false,-1);
+            StringWriter w=new StringWriter();FaceScanReport.write(w,"QOL2K.ROS","pack.zip",true,c,r,players,installed,plan,true,false,false,-1);
             String report=w.toString();
             for(String required:Arrays.asList("Team/png321.iff","IFF_EMPTY","NESTED_ARCHIVE_NOT_OPENED","NO_RECOGNIZED_MAP","Missing Player","UNRESOLVED","INSTALLED_FILENAME","SKIPPED_AMBIGUOUS_TARGET","ZIP_CENTRAL_DIRECTORY","END_OF_REPORT"))check(report.contains(required),"report missing "+required);
             check(!report.contains("PRIVATE_")," report contains file contents");

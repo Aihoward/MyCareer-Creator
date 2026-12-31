@@ -1,3 +1,11 @@
+v2.0.0-rc.4 / version code 19 (2026-12-31)
+===================================================
+PASS: PreviewFaceSmoke — automatic cross-roster shift learned from complete named preview groups, explicit opt-in, PC SD preference, missing-only, conflicting explicit identity and anonymous/incomplete group rejection, team changes allowed.
+PASS: private RC3 report replay — 13 inferred conversions, 144 unresolved, 1,082 already present, 64,110,969 selected bytes; no hardcoded offsets; all 13 source files are PC SD variants.
+PASS: FaceReportSmoke, FacePackSmoke, ToolkitSmoke — report and ZIP64 checks, existing face matching safety, real QOL2K roster and 10 private CMG exact backup/restore fixtures; all input SHA-256 hashes unchanged.
+PASS: signed APK version 19 / 2.0.0-rc.4 with original package and certificate.
+NOT TESTED: actual real-pack file contents/appearance, physical Android installation and in-game display. Inferred matches are not individually verified; user approval required. No game assets, private reports or signing secrets distributed.
+
 v2.0.0-rc.3 / version code 18 (2026-12-31)
 ===================================================
 PASS: FaceReportSmoke — zero-match report includes all streamed ZIP entries and statuses, roster IDs and unresolved/ambiguous/installed rows, independent central directory parity, ZIP64 footer, truncated ZIP directory and mismatch detection; no actual entry contents exported.
