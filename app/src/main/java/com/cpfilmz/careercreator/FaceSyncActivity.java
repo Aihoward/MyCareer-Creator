@@ -1,6 +1,8 @@
 package com.cpfilmz.careercreator;
 
 import android.app.AlertDialog;
+import android.graphics.Bitmap;
+import android.view.View;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -37,6 +39,8 @@ public final class FaceSyncActivity extends ToolkitActivity {
             label(setup,"Check any named player in your roster, their actual roster team, face ID and whether the file exists. No ZIP scan needed.",13,false);
         }
         if(lastInstallLog!=null)button(setup,"View last installation details",false,()->new AlertDialog.Builder(this).setTitle("Installation details").setMessage(lastInstallLog).setPositiveButton("Close",null).show());
+        button(setup,"Inspect a single cyberface (.IFF)",true,()->pick(6,false,false));
+        label(setup,"Open the real 3D head or its textures, recognize the player, then match by roster name. No donor roster or archive scan required for an individual IFF.",13,false);
         button(setup,"Choose face pack (.ZIP)",true,()->pick(2,false,false));
         button(setup,"Or choose extracted faces folder",false,()->pick(3,true,false));label(setup,packName,14,false);
         button(setup,"Choose NBA 2K14 game folder",false,()->pick(4,true,true));label(setup,gameTree==null?"Not selected":gameName,14,false);
@@ -149,9 +153,103 @@ public final class FaceSyncActivity extends ToolkitActivity {
                 AutoFaceSync.Match m=row.installable.get(0);
                 detail.setPositiveButton("Install this face",(d,w)->{dialog.dismiss();confirm(Collections.singletonList(m));});
             }
+            List<FacePack.Asset> viewable=new ArrayList<>();for(FacePack.Asset asset:snapshot.catalog.assets)if(row.files.contains(asset.path))viewable.add(asset);
+            if(scan==snapshot&&!viewable.isEmpty())detail.setNeutralButton("Inspect 3D face",(d,w)->{dialog.dismiss();selectPreview(snapshot,viewable);});
             detail.show();
         });
         dialog.show();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private static final class Preview {
+        final String name;final byte[] bytes;final IffFaceDecoder.Face face;final DirectInstaller.FaceScan snapshot;final FacePack.Asset asset;
+        Preview(String name,byte[] bytes,DirectInstaller.FaceScan snapshot,FacePack.Asset asset)throws IOException{
+            this.name=name;this.bytes=bytes;this.snapshot=snapshot;this.asset=asset;face=IffFaceDecoder.read(bytes);
+        }
+    }
+    private void selectPreview(DirectInstaller.FaceScan snapshot,List<FacePack.Asset> assets){
+        assets.sort(Comparator.comparing((FacePack.Asset a)->!a.sd()).thenComparing(a->a.path));
+        if(assets.size()==1){inspectPackFace(snapshot,assets.get(0));return;}
+        List<String> paths=new ArrayList<>();for(FacePack.Asset a:assets)paths.add((a.sd()?"SD • ":"")+a.path);
+        choose("Choose an exact face file",paths,i->inspectPackFace(snapshot,assets.get(i)));
+    }
+    private void inspectPackFace(DirectInstaller.FaceScan snapshot,FacePack.Asset asset){
+        work("Reading selected IFF from pack. Large ZIPs may take time…",()->{
+            byte[] bytes=installer().inspectFace(snapshot,asset,this::progress);
+            return new Preview(asset.basename(),bytes,snapshot,asset);
+        },this::showPreview);
+    }
+    private void inspectStandalone(Uri uri){
+        work("Decoding the original IFF geometry and textures…",()->{
+            String name=display(uri);if(!FacePack.face(name))throw new IOException("Choose an .IFF cyberface file.");
+            byte[] data=read(uri,(int)FaceSync.MAX_FACE_BYTES);
+            return new Preview(name,data,null,new FacePack.Asset(name,data.length,FacePack.digest().digest(data)));
+        },this::showPreview);
+    }
+    private Bitmap textureBitmap(IffFaceDecoder.Texture t){return Bitmap.createBitmap(t.pixels(),t.previewWidth(),t.previewHeight(),Bitmap.Config.ARGB_8888);}
+    private void showPreview(Preview preview){
+        status.setText("IFF decoded. Recognition is manual; the filename is not proof of identity.");
+        IffFaceDecoder.Face face=preview.face;
+        LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(12),dp(6),dp(12),dp(6));
+        TextView info=new TextView(this);info.setText(face.mesh==null?"Texture-only: this IFF geometry variant is not supported.":"Original IFF: "+face.mesh.vertexCount()+" vertices, "+face.mesh.triangleCount()+" triangles. Drag to rotate; pinch to zoom.");content.addView(info);
+        FrameLayout display=new FrameLayout(this);int screenDp=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density);content.addView(display,new LinearLayout.LayoutParams(-1,dp(Math.max(120,Math.min(290,screenDp-240)))));
+        ImageView flat=new ImageView(this);flat.setScaleType(ImageView.ScaleType.FIT_CENTER);flat.setBackgroundColor(0xff14151a);
+        FaceMeshView mesh=face.mesh==null?null:new FaceMeshView(this,face.mesh);
+        if(mesh!=null)display.addView(mesh,new FrameLayout.LayoutParams(-1,-1));
+        display.addView(flat,new FrameLayout.LayoutParams(-1,-1));flat.setVisibility(mesh==null?View.VISIBLE:View.GONE);
+        LinearLayout controls=new LinearLayout(this);controls.setOrientation(0);content.addView(controls);
+        Spinner mode=new Spinner(this);List<String> modes=new ArrayList<>();if(mesh!=null){modes.add("3D geometry");if(!face.textures.isEmpty())modes.add("3D + texture (experimental)");}if(!face.textures.isEmpty())modes.add("Flat texture");
+        mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,modes));controls.addView(mode,new LinearLayout.LayoutParams(0,-2,1));
+        if(mesh!=null){Button reset=new Button(this);reset.setText("Reset view");reset.setAllCaps(false);reset.setOnClickListener(v->mesh.reset());controls.addView(reset);}
+        Spinner textures=new Spinner(this);List<String> labels=new ArrayList<>();for(int i=0;i<face.textures.size();i++)labels.add("Texture "+(i+1)+" · "+face.textures.get(i).label());
+        textures.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));content.addView(textures);
+        if(!labels.isEmpty())textures.setSelection(labels.size()-1);else textures.setVisibility(View.GONE);
+        TextView hint=new TextView(this);hint.setText("3D texture mode applies one original texture at a time; hair, eyes and other materials may look wrong. Only confirm a player you recognize.");content.addView(hint);
+        final int[] last={-1};final Bitmap[] bitmap={null};
+        Runnable update=()->{
+            String selected=(String)mode.getSelectedItem();if(selected==null)return;
+            boolean isFlat=selected.equals("Flat texture"),isTextured=selected.startsWith("3D +");
+            int t=textures.getSelectedItemPosition();
+            if((isFlat||isTextured)&&t>=0&&t<face.textures.size()){
+                if(last[0]!=t){bitmap[0]=textureBitmap(face.textures.get(t));last[0]=t;}
+                if(isFlat)flat.setImageBitmap(bitmap[0]);
+            }
+            flat.setVisibility(isFlat?View.VISIBLE:View.GONE);
+            if(mesh!=null){mesh.setVisibility(isFlat?View.INVISIBLE:View.VISIBLE);mesh.changeTexture(isTextured?bitmap[0]:null);}
+        };
+        AdapterView.OnItemSelectedListener listener=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){update.run();}public void onNothingSelected(AdapterView<?> p){}};
+        mode.setOnItemSelectedListener(listener);textures.setOnItemSelectedListener(listener);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(preview.name+" • Cyberface inspector").setView(content).setNegativeButton("Close",null);
+        if(target!=null&&gameTree!=null)builder.setPositiveButton("Match player by name",(d,w)->matchInspected(preview));
+        else hint.append("\nChoose your roster and game folder before installing.");
+        AlertDialog dialog=builder.create();dialog.setOnDismissListener(d->{if(mesh!=null)mesh.onPause();});dialog.show();update.run();
+    }
+    private void matchInspected(Preview preview){
+        if(target==null||gameTree==null)return;
+        if(preview.snapshot!=null&&(scan!=preview.snapshot||(scan.central!=null&&scan.central.differences(scan.catalog)>0))){status.setText("Pack scan changed or incomplete. Scan again before installing.");return;}
+        final Uri destination=gameTree;final List<FaceSync.Player> roster=target;final boolean scope=all;
+        work("Checking missing faces by roster name…",()->installer().inspectFaceIds(destination),installed->{
+            FacePack.Catalog catalog=preview.snapshot==null?new FacePack.Catalog():preview.snapshot.catalog;
+            if(preview.snapshot==null)catalog.assets.add(preview.asset);
+            AutoFaceSync.Plan eligible=AutoFaceSync.plan(roster,catalog,installed,scope,Collections.emptyMap());
+            List<String> names=new ArrayList<>();for(FaceSync.Player p:eligible.eligible)names.add(p.name+" — "+rosterTeam(p)+" • png"+p.face+".iff");
+            if(names.isEmpty()){status.setText("No unambiguous missing players in this roster scope.");return;}
+            choose("Identify the missing player by name",names,i->{
+                FaceSync.Player player=eligible.eligible.get(i);
+                AutoFaceSync.Match chosen=new AutoFaceSync.Match(player,preview.asset,AutoFaceSync.Kind.MANUAL);
+                if(preview.snapshot!=null){
+                    Map<Integer,String> proposed=new HashMap<>(manual);proposed.put(player.face,preview.asset.path);
+                    AutoFaceSync.Plan validation=AutoFaceSync.plan(roster,catalog,installed,scope,proposed);
+                    boolean valid=false;for(AutoFaceSync.Match m:validation.matches)if(m.kind==AutoFaceSync.Kind.MANUAL&&m.player.face==player.face&&m.source==preview.asset)valid=true;
+                    if(!valid){status.setText("This file conflicts with an explicit pack identity or another manual link. Nothing installed.");return;}
+                }
+                new AlertDialog.Builder(this).setTitle("Confirm identified player").setMessage(preview.name+" → "+player.name+" ("+rosterTeam(player)+")\nInstall as "+chosen.filename()+"? Confirm only if you recognize this player. Close NBA 2K14 first. Existing faces and the roster will remain unchanged.").setNegativeButton("Cancel",null).setPositiveButton("Install this face",(d,w)->work("Installing exactly the face you inspected…",()->{
+                    DirectInstaller direct=installer();String report=direct.installInspectedFace(destination,chosen,preview.bytes);
+                    DirectInstaller.FaceScan refreshed=null;if(preview.snapshot!=null)try{refreshed=direct.refreshFaces(preview.snapshot);}catch(IOException ignored){}
+                    return new AbstractMap.SimpleImmutableEntry<>(report,refreshed);
+                },result->{
+                    lastInstallLog=result.getKey();invalidateScan();scan=result.getValue();render(lastInstallLog);
+                })).show();
+            });
+        });
     }
     private String rosterTeam(FaceSync.Player p){return p.team.isEmpty()?"No current NBA team":p.team;}
     private void lookupPlayer(){
@@ -245,7 +343,7 @@ public final class FaceSyncActivity extends ToolkitActivity {
         },result->{lastInstallLog=result.getKey();invalidateScan();scan=result.getValue();render(lastInstallLog.split("\n",2)[0]+" Check any player by name above.");})).show();
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
-        super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();if(code==5){saveReport(u);return;}invalidateScan();
+        super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();if(code==5){saveReport(u);return;}if(code==6){inspectStandalone(u);return;}invalidateScan();
         if(code==1)loadRoster(u);
         else if(code==2){
             render("Checking ZIP…");work("Checking ZIP filename…",()->{String name=display(u);if(!name.toLowerCase(Locale.ROOT).endsWith(".zip"))throw new IllegalArgumentException("Choose a ZIP file; RAR/7z need extraction or repacking.");return name;},name->{pack=u;zip=true;packName=name;render("ZIP selected.");});

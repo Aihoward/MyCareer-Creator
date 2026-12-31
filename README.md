@@ -2,6 +2,18 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.1 RC1 — 3D Cyberface Inspector (experimental)
+
+[Download signed v2.1 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.1.apk)
+
+Version code 22. Open **FaceScan Auto Sync → Inspect a single cyberface (.IFF)** to decode one file without scanning a pack. Or scan a ZIP/extracted pack once, choose **Browse pack player IDs**, select a source ID, and tap **Inspect 3D face**. Select the exact SD/HD variant if prompted. ZIP preview reads the selected entry without extracting the entire archive; sequential access may take time for large packs.
+
+The viewer reconstructs supported original PC IFF geometry locally. Drag to rotate, pinch to zoom, reset the view, switch between untextured geometry, experimental single-layer texture, and flat original textures. Hair, eyes and other materials may look incorrect in single-layer mode. Some IFF formats may only support texture inspection or may not decode yet. No automatic face recognition or identity guessing.
+
+With a roster and game folder selected, tap **Match player by name**. Identify the correct missing player, check the roster team and target ID, then confirm **Install this face**. Only the exact inspected bytes are copied and SHA-256 verified; the roster and existing faces stay unchanged. Pack identity conflicts and ambiguous target slots remain blocked. The active-NBA filter remains available. No game or career run needed to inspect a face.
+
+Validated on one privately supplied PC IFF: five texture resources, 38,954 vertices, 39,892 validated triangles. Android touch/OpenGL behavior and support for other IFF variants require device testing. No private game assets included. All existing toolkit tests passed.
+
 ## v2.0 RC6 — Search the entire pack by player name or cyberface ID
 
 [Download signed v2.0 RC6 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.6.apk)

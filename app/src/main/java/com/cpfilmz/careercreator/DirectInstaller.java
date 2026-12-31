@@ -207,6 +207,43 @@ public final class DirectInstaller {
         if(expected!=null&&!Arrays.equals(expected,written))throw new IOException("Source changed since scan. Rescan the pack.");
         if(!Arrays.equals(written,hash(resolver.openInputStream(output),match.source.size)))throw new IOException("SHA-256 verification failed for "+name);
     }
+    /** Read only one selected asset, verified against the ZIP scan (or folder size).
+     * The inspected byte array is also the exact byte array used for manual installation. */
+    public byte[] inspectFace(FaceScan scan,FacePack.Asset asset,FacePack.Progress progress)throws IOException{
+        if(!scan.catalog.assets.contains(asset)||!asset.usable())throw new IOException("Select a usable face from this scan.");
+        final byte[][] result={null};
+        if(scan.zip!=null){
+            FacePack.selected(resolver.openInputStream(scan.zip),Collections.singleton(asset),(a,in)->{
+                result[0]=readExactFace(in,a);
+                if(a.sha==null||!Arrays.equals(a.sha,FacePack.digest().digest(result[0])))throw new IOException("ZIP face changed since scan.");
+            },progress);
+        }else{
+            Node node=scan.source.get(asset.path);if(node==null)throw new IOException("Face not found in the folder. Scan again.");
+            try(InputStream in=resolver.openInputStream(node.uri)){result[0]=readExactFace(in,asset);}
+        }
+        if(result[0]==null)throw new IOException("Face not found.");
+        return result[0];
+    }
+    private static byte[] readExactFace(InputStream in,FacePack.Asset a)throws IOException{
+        if(in==null||!a.usable())throw new IOException("Face unavailable or too large.");
+        byte[] bytes=new byte[(int)a.size];int p=0;
+        while(p<bytes.length){int n=in.read(bytes,p,bytes.length-p);if(n<=0)throw new IOException("Face length changed.");p+=n;}
+        if(in.read()!=-1)throw new IOException("Face length changed.");
+        return bytes;
+    }
+    /** Install only bytes actually previewed, to an explicitly confirmed missing target. */
+    public String installInspectedFace(Uri tree,AutoFaceSync.Match match,byte[] bytes)throws IOException{
+        if(match==null||match.kind!=AutoFaceSync.Kind.MANUAL||!FaceSync.validId(match.player.face)||bytes==null||bytes.length!=match.source.size||!match.source.usable())throw new IOException("Invalid inspected face selection.");
+        validateGame(tree);Node game=root(tree);
+        FaceSync.requireSpace(bytes.length,availableBytes(tree));
+        List<Uri> created=new ArrayList<>();
+        try{
+            byte[] expected=FacePack.digest().digest(bytes);
+            if(match.source.sha!=null&&!Arrays.equals(expected,match.source.sha))throw new IOException("Inspected face differs from scan.");
+            copyFace(game,new ByteArrayInputStream(bytes),expected,match,created);
+        }catch(Exception e){throw rollback(created,match.filename(),e);}
+        return "Installed and SHA-256 verified "+match.filename()+" for "+match.player.name+". Original roster and existing faces unchanged.";
+    }
     /** Preserve completed verified files; roll back only a failed new item. */
     public String installFaces(FaceScan scan,List<AutoFaceSync.Match> matches,FacePack.Progress progress)throws IOException{
         if(scan.central!=null&&scan.central.differences(scan.catalog)>0)throw new IOException("ZIP scan and central directory differ. Do not install from this scan.");

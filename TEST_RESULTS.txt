@@ -1,3 +1,17 @@
+v2.1.0-rc.1 / version code 22 (2026-12-31)
+PASS private sample compressed IFF: 5 texture resources, 38,954 vertices,
+39,892 triangles; checked valid triangle indices, multiple texture RGB previews.
+PASS synthetic BC1 / BC3 decode, corrupt/truncated data and large inflation rejection.
+PASS full toolkit tests (roster, backups, ZIP, reports, inference, lookup, pack index).
+PASS original private ROS/CMG/IFF fixture SHA-256 hashes unchanged.
+PASS Android compilation, alignment and original signing certificate.
+APK SHA-256: fecdc628c3c985d0fa6fad6219086ed9e8c766c8bdd3b6f520a43a00aae9279a
+LIMITATIONS: only one real IFF validated; mesh is reconstructed from supported
+PC IFF layout and material assignment is not yet decoded. Experimental 3D texture
+mode displays one layer. No automated recognition. Android OpenGL, touch controls,
+document picker and inspected-file write workflow require device smoke testing.
+Private sample not distributed.
+
 v2.0.0-rc.6 / version code 21 (2026-12-31)
 ===================================================
 PASS: FacePackIndexSmoke — all source IDs, platform/quality variants, explicit/inferred names versus anonymous/conflicting IDs, exact numeric source/target lookup, single-player conversion selection, no overwrite, unlinked previews and unusable file inventory. One-remaining-pair inference requires complete group with at least five mapped names and refuses multiple unknown pairs.

@@ -15,7 +15,7 @@ public final class FaceScanReport {
     private static String hex(byte[] data){if(data==null)return "";StringBuilder b=new StringBuilder();for(byte n:data)b.append(String.format(Locale.ROOT,"%02x",n&255));return b.toString();}
     private static String key(FaceSync.Player p){return FaceSync.key(p.name)+"|"+p.face;}
     public static void write(Writer w,String rosterName,String packName,boolean zip,FacePack.Catalog c,ZipDirectoryProbe.Result central,List<FaceSync.Player> players,Set<Integer> installed,AutoFaceSync.Plan plan,boolean all,boolean sameIds,boolean preview,long available)throws IOException{
-        line(w,"MYCAREER CREATOR v2.0 RC6 — FACESCAN DIAGNOSTIC REPORT");
+        line(w,"MYCAREER CREATOR v2.1 RC1 — FACESCAN DIAGNOSTIC REPORT");
         line(w,"Read-only scan report. No face, roster or save content is included.");
         line(w,"roster",FacePack.basename(rosterName.replace('\\','/')));line(w,"pack",FacePack.basename(packName.replace('\\','/')));
         line(w,"source_type",zip?"ZIP":"FOLDER");line(w,"source_archive_bytes",central==null?"unknown":number(central.bytes));line(w,"include_other_players",all);line(w,"same_id_selection_enabled",sameIds);line(w,"inferred_selection_enabled",preview);line(w,"available_game_storage_bytes",number(available));
