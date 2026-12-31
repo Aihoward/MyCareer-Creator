@@ -2,6 +2,16 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.0 RC5 — Player-name lookup and active NBA filter
+
+[Download signed v2.0 RC5 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.5.apk)
+
+Version code 20, original package and signing certificate. **Active NBA players only** is enabled by default; the selected target roster must assign a player to exactly one current NBA team for automatic installation. Turn the filter off to intentionally include other named slots (prospects, free agents or historic players). IDs and name evidence remain independent of the donor pack's team folders.
+
+After selecting the roster, tap **Find player by name**. Search all named roster entries regardless of the installation filter, using a full or partial player name (accent-insensitive). Tap a result for its actual target-roster team, face ID, installed-file status, scope and matching evidence if a pack was scanned. If the game directory is selected, the lookup checks filenames directly without reading the source ZIP. A file-present result is not visual verification. Review and installation details label the actual roster team separately from the donor path. Long installation details can be opened on demand.
+
+Private report replay confirms that only one of the prior 13 inferred conversions belonged to an active QOL2K NBA team. The other 12 remain excluded unless users opt into all named players. Simulated post-install status leaves 15 active players unresolved in that pack. Existing installations are never removed or overwritten. No changes to MyCareer generation, editing, SLAM or backup engines. Android search dialog and actual face appearances remain device checks.
+
 ## v2.0 RC4 — Automatic cross-roster ID conversion
 
 [Download signed v2.0 RC4 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.4.apk)

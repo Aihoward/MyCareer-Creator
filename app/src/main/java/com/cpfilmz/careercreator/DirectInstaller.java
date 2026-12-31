@@ -122,8 +122,12 @@ public final class DirectInstaller {
     }
     private Set<Integer> installedFaces(Node game)throws IOException{
         Set<Integer> ids=new HashSet<>();
-        for(Node n:children(game)){int id=FaceSync.fileId(n.name);if(id>=0)ids.add(id);}
+        for(Node n:children(game)){int id=FaceSync.fileId(n.name);if(!n.directory()&&id>=0)ids.add(id);}
         return ids;
+    }
+    /** Name lookup checks only the game directory, never reads or extracts the source archive. */
+    public Set<Integer> inspectFaceIds(Uri gameTree)throws IOException{
+        validateGame(gameTree);return installedFaces(root(gameTree));
     }
     /** Best effort only: many SAF providers do not expose a reliable free-space value. */
     private long availableBytes(Uri tree){
@@ -216,7 +220,7 @@ public final class DirectInstaller {
                 try{
                     FaceSync.requireSpace(m.source.size,availableBytes(scan.gameTree));
                     copyFace(game,input,expected,m,created);done[0]++;bytes[0]+=m.source.size;
-                    log.append(m.player.name).append(": ").append(m.source.path).append(" → ").append(m.filename()).append(" (").append(m.evidence()).append(")\n");
+                    log.append(m.player.name).append(" — Your roster: ").append(m.player.team.isEmpty()?"No current NBA team":m.player.team).append("\nPack path: ").append(m.source.path).append(" → ").append(m.filename()).append(" (").append(m.evidence()).append(")\n");
                     if(progress!=null)progress.report("Installed and verified "+done[0]+" / "+matches.size()+" faces");
                 }catch(Exception e){throw rollback(created,m.filename(),e);}
             }
