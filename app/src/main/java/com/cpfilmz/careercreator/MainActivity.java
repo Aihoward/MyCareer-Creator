@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
         MUTED=0xffbcb4be, ACCENT=0xffff6b78, ACCENT_INK=0xffffffff, AMBER=0xffffce87, ERROR=0xffffaaa2,
         PRIMARY=0xffc9213d, SECONDARY=0xff29262e, SUCCESS=0xfff4d5d8;
     private static final String AUTOSAVE_SETUP = "ONE-TIME SETUP BEFORE YOUR FIRST GAME: In NBA 2K14, load the generated career, save it under a NEW unused name using the in-game Save As option, exit MyCareer and reload that new save. This workaround made autosave retain progression in the tested careers. You should not need a new file after every game. Keep the original until you confirm the next opponent, record and stats survive autosave and reload.";
-    private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. After Save As, if animations are missing, close NBA 2K14 and use Copy SLAM INIs to Save As name in Career tools. It copies matching existing INIs to the exact new CMG name without overwriting. If the game folder is not exposed, see How to use for manual copying.";
+    private static final String SLAM_SAVE_AS = "If using SLAM: make sure SLAM is loaded. After Save As, if animations are missing, close NBA 2K14 and use Copy SLAM INIs to Save As name in Career diagnostics & SLAM. It copies matching existing INIs to the exact new CMG name without overwriting. If the game folder is not exposed, see How to use for manual copying.";
     private static String firstGameSetup(boolean slam){return AUTOSAVE_SETUP+(slam?"\n\n"+SLAM_SAVE_AS:"");}
     private static final int PICK_ROSTER=101,PICK_CAREER=102,SAVE_CAREER=103,PICK_SIG=104,PICK_GOTO=105,PICK_SAVE_TREE=106,PICK_GAME_TREE=107,PICK_HEALTH=108,PICK_EARLIER_HEALTH=109,PICK_BATCH_FOLDER=110,PICK_ATTACH_BATCH=111,PAGE=24;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.2 RC3",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v2.0 RC1",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -162,6 +162,13 @@ public final class MainActivity extends Activity {
         guideButtonParams.leftMargin=dp(8);guideLine.addView(guideOpen,guideButtonParams);
         guideOpen.setOnClickListener(v->showGuide());
         add(guide,guideLine,0);add(body,guide,12);
+
+        LinearLayout toolkit=panel();
+        add(toolkit,label("Career toolkit",19,TEXT,true),6);
+        Button editorButton=action("Open Career Editor",true);editorButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,EditorActivity.class));});add(toolkit,editorButton,8);
+        Button faceButton=action("FaceScan Auto Sync",true);faceButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,FaceSyncActivity.class));});add(toolkit,faceButton,8);
+        Button backupButton=action("Backup & Restore",true);backupButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,BackupActivity.class));});add(toolkit,backupButton,8);
+        add(body,toolkit,12);
 
         LinearLayout inputs=panel();
         add(inputs,label("Import files",19,TEXT,true),4);
@@ -207,7 +214,7 @@ public final class MainActivity extends Activity {
         add(install,label("Direct install",19,TEXT,true),4);
         add(install,label("Winlator / Android: select your NBA 2K14 game folder once. With SLAM enabled, the app installs animation INIs there and exports only the CMG. Transfer that one file inside your Windows container. Keep NBA 2K14 closed.",13,MUTED,false),10);
         gameFolderButton=action("Choose NBA 2K14 game folder",false);gameFolderButton.setOnClickListener(v->openFolder(PICK_GAME_TREE));add(install,gameFolderButton,4);
-        gameFolderStatus=label("Only needed for SLAM animations",13,MUTED,false);add(install,gameFolderStatus,8);
+        gameFolderStatus=label("Optional for SLAM, FaceScan Sync and backups",13,MUTED,false);add(install,gameFolderStatus,8);
         savesFolderButton=action("Choose accessible Saves folder (optional)",false);savesFolderButton.setOnClickListener(v->openFolder(PICK_SAVE_TREE));add(install,savesFolderButton,4);
         savesFolderStatus=label("Not configured — skip if hidden",13,MUTED,false);add(install,savesFolderStatus,9);
         forgetFolders=action("Forget saved folders",false);forgetFolders.setOnClickListener(v->{forgetFolders();refreshSelected();});add(install,forgetFolders,4);
@@ -215,8 +222,7 @@ public final class MainActivity extends Activity {
         add(body,install,12);
 
         LinearLayout tools=panel();
-        add(tools,label("Career tools",19,TEXT,true),6);
-        Button editorButton=action("Open Career Editor (v1.2 preview)",true);editorButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,EditorActivity.class));});add(tools,editorButton,8);
+        add(tools,label("Career diagnostics & SLAM",19,TEXT,true),6);
         add(tools,label("Check any career without changing your imported template or creating another save.",13,MUTED,false),8);
         inspectButton=action("Inspect career (.CMG)",false);inspectButton.setOnClickListener(v->openFile(PICK_HEALTH));add(tools,inspectButton,4);
         healthStatus=label("Checks the file structure, checksum, player, team and stored progress.",13,MUTED,false);add(tools,healthStatus,7);
@@ -306,11 +312,13 @@ public final class MainActivity extends Activity {
         guideStep(steps,"7. Winlator: install animations + export CMG","Choose the game directory containing nba2k14.exe in Direct install. If Android hides the private Windows Saves folder, skip that optional setting. With SLAM enabled and matching INIs imported, tap Install animations + export CMG. Save the CMG to Downloads or a shared drive. The app installs the matching INIs into SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters. It uses the actual exported filename, including any numbered copy. Only the CMG needs to be transferred manually. Keep its filename unchanged.");
         guideStep(steps,"8. Other installation options","If Android can access the exact NBA 2K14 Saves folder, configure it for full direct install. Standard mode needs no SLAM and exports one CMG. If the game folder is not accessible, SLAM mode can export a ZIP containing the save, animation INIs and INSTALL.bat. Extract it and run INSTALL.bat inside the same Windows PC/container, or copy the files manually. Close the game first and never overwrite your original career.");
         guideStep(steps,"9. Play your new career","For manual CMG transfer, open the Windows file manager in the correct container and move the exported CMG into %APPDATA%\\2K Sports\\NBA 2K14\\Saves. Do not rename it independently of its matching animation INIs. If you used the ZIP fallback manually, also merge its SLAM folder into the game directory. Launch the game. "+AUTOSAVE_SETUP+" Coaches determine your role; you may start on the bench.");
-        guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game. With your game folder selected, open Career tools and tap Copy SLAM INIs to Save As name. Enter the original generated CMG filename and the new exact in-game filename. Existing different assignments are never overwritten. If the game folder is inaccessible, manually duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
+        guideStep(steps,"10. SLAM after saving under a new name (optional)","If your animations do not carry over, close the game. With your game folder selected, open Career diagnostics & SLAM and tap Copy SLAM INIs to Save As name. Enter the original generated CMG filename and the new exact in-game filename. Existing different assignments are never overwritten. If the game folder is inaccessible, manually duplicate the generated career-specific INIs under the new in-game save name. For example, copy Edwards.CMG.ini to Edwards2.CMG.ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters, for any installed mod with a matching INI. Keep the originals and never overwrite another career's assignments. Reopen the game and load the new save. SLAM must be loaded at game launch.");
         guideStep(steps,"11. Remember files and custom names","The app can retain Android document permissions for imported files, including matching animation INIs, and reopen them on launch. If a file moves or permissions are revoked, choose it again. Turn remembering off or forget saved links at any time. Enter a custom filename before generating, or leave blank for the normal surname.");
         guideStep(steps,"12. Batch creation","Select a player and tap Add player to batch; repeat for up to "+CareerBatch.LIMIT+" players. Choose Export queued careers and select a writable shared folder. Vanilla exports individual CMGs. With SLAM, choose paired INI installation into the game folder plus CMGs in the export folder, or individual installer ZIPs. Tap any queued player to reopen the single save. If you forgot SLAM, enable it, import the matching INIs, and tap Add SLAM to existing CMGs to attach them without regenerating. Keep the game closed; files are written without overwriting and each career still needs the one-time Save As setup.");
-        guideStep(steps,"13. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
-        guideStep(steps,"14. Edit an existing career (preview)","Open Career Editor in Career tools. Choose a CMG. Use the optional SLAM toggle; with a remembered game folder the editor looks for exact-name career INIs, and installs new matching names when exporting the new CMG. Turn SLAM off for vanilla. If no matching files are found, import them manually or use the Save As helper to restore the original career's INIs. You can export a matching ZIP instead. Edit jersey, supported attributes, shot tendencies or stored overall (cyberface remains read-only). Never overwrite the original. Transfer only the new CMG into game Saves after direct SLAM install. Skill points and unmapped attributes stay locked.");
+        guideStep(steps,"13. Inspect a career (optional)","Career diagnostics & SLAM can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
+        guideStep(steps,"14. Edit an existing career (preview)","Open Career Editor in the Career toolkit. Choose a CMG. Use the optional SLAM toggle; with a remembered game folder the editor looks for exact-name career INIs, and installs new matching names when exporting the new CMG. Turn SLAM off for vanilla. If no matching files are found, import them manually or use the Save As helper to restore the original career's INIs. You can export a matching ZIP instead. Edit jersey, supported attributes, shot tendencies or stored overall (cyberface remains read-only). Never overwrite the original. Transfer only the new CMG into game Saves after direct SLAM install. Skill points and unmapped attributes stay locked.");
+        guideStep(steps,"15. FaceScan Auto Sync","Close the game. Open FaceScan Auto Sync in the Career toolkit, choose your target roster, a donor roster that matches the extracted donor face pack, the pack folder, and the target game folder. Scan, review exact name-to-ID matches and storage estimates, then install. Existing face files and both rosters are preserved. Unknown names, shared IDs, duplicate pack versions, and unsupported sizes are skipped. No face downloads or automatic replacements.");
+        guideStep(steps,"16. Backup & Restore","Choose an existing CMG. If using SLAM, configure the game folder so matching INIs can be included. Export the verified backup ZIP to safe storage. To recover, open that ZIP, enter a new unused CMG filename, and export the restored copy with optional matched SLAM files. Keep the backup and transfer the new CMG into your Windows Saves folder. The backup does not change your career progress.");
         add(steps,label("If anything goes wrong",17,AMBER,true),5);
         add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This remains unresolved in this preview; the autosave workaround is still needed. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
         scroll.addView(steps);
@@ -364,7 +372,7 @@ public final class MainActivity extends Activity {
         savesFolderButton.setEnabled(!busy);gameFolderButton.setEnabled(!busy);
         forgetFolders.setEnabled(!busy&&(savesTree!=null||gameTree!=null));
         savesFolderStatus.setText(savesTree==null?"Not configured — skip if hidden":"Selected: "+DocumentsContract.getTreeDocumentId(savesTree));
-        gameFolderStatus.setText(gameTree==null?"Only needed for SLAM animations":"Selected: "+DocumentsContract.getTreeDocumentId(gameTree));
+        gameFolderStatus.setText(gameTree==null?"Optional for SLAM, FaceScan Sync and backups":"Selected: "+DocumentsContract.getTreeDocumentId(gameTree));
         savesFolderStatus.setTextColor(savesTree==null?MUTED:SUCCESS);
         gameFolderStatus.setTextColor(gameTree==null?MUTED:SUCCESS);
         refreshToolControls();

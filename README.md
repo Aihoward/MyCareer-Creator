@@ -2,6 +2,20 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.0 RC1 — MyCareer toolkit
+
+[Download signed v2.0 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.1.apk)
+
+Version code 16, same package and release signing certificate. This is a release candidate on a separate branch, not a replacement for the stable release. Builds on 1.2 RC3 without altering the creator, editor or animation mapping engines. All tools work offline using Android's document picker.
+
+- **Career Creator:** single and batch careers, vanilla and optional SLAM, saved paths, short custom filenames, existing one-time in-game Save As workflow. No changes to career progression.
+- **Career Editor:** jersey, supported attributes/tendencies, guarded overall, and optional exact-name SLAM preservation. No skill-point or manual cyberface editing.
+- **FaceScan Auto Sync:** close the game, choose a target ROS (the app can reuse the remembered roster), donor ROS that corresponds to an extracted donor face pack, the pack folder, and the writable game directory containing nba2k14.exe. Scan and review the proposed name-to-ID mappings, then install only missing face files. The planner normalizes names conservatively (case, accents and common punctuation), rejects shared or ambiguous identities, invalid IDs, absent assets and duplicate versions of the same ID. Copies are named for the **target** roster's face IDs, not the donor's. Existing face files and both roster files remain unchanged. Files are streamed and verified by SHA-256; if a write fails, completed verified copies are kept and only the failed new file is rolled back when the provider allows it. A 512 MiB reserve is enforced when Android reports free space; otherwise the app warns you. Limitations: this detects missing filenames, not blank/wrong existing faces or game compatibility, and cannot identify unnamed packs without a matching donor roster. Use extracted files, not ZIP/RAR archives. It does not download or redistribute any faces.
+- **Backup & Restore:** choose a CMG, optionally use the remembered game folder to include exact-name matching SLAM INIs, then export a ZIP with a manifest and SHA-256 hashes. Restore checks the archive and existing save checksum and exports the identical CMG bytes under a new unused filename. Matching included INIs can be installed directly to the game folder or delivered with the CMG as a ZIP. Standard vanilla backup/restore requires no SLAM. Never overwrites original saves. Store backups outside the game directory.
+- **Career diagnostics & SLAM:** retained checksum/progression comparison and Save As helper. Setup guide updated.
+
+**Verification:** desktop JVM tests cover the existing editor/20-player batch/convenience workflows, 10 existing private CMG fixtures for exact backup/restore, malformed and altered archive refusals, and cross-roster face matching with synthetic file inventories (including parsing QOL2K.ROS). All input fixture SHA-256 hashes remained unchanged. APK built and signed with the existing release certificate. Android document providers, actual IFF copies and in-game face display still need a device spot-check. No real face pack or paired donor roster was available in the test workspace. No gameplay verification is claimed for this release candidate. The already tested binary career engine is unchanged; no new multi-game test cycle is requested.
+
 ## v1.2 RC3 — Optional SLAM preservation in Career Editor
 
 [Download signed v1.2 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.3.apk)

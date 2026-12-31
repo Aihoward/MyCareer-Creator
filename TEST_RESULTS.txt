@@ -1,3 +1,14 @@
+v2.0.0-rc.1 / version code 16 (2026-12-31)
+===================================================
+PASS: ToolkitSmoke — conservative cross-roster name-to-ID matching with synthetic IFF inventory: unique name match, normalized accents, target ID rename, existing ID preservation, ambiguous/shared identities, absent/duplicate/invalid-size assets, inactive-player option, filename filtering, storage reserve. QOL2K.ROS parsed; 921 eligible entries against a synthetic inventory (not actual missing faces).
+PASS: 10 real private CMG fixtures: exact CMG backup and restore, exact synthetic SigExt/GotoShotExt sidecar bytes, optional vanilla export, safe restore ZIP paths, original-name/path rejection, altered archive hash rejection.
+PASS: EditorSmoke — 10 fixture edits, no-op preservation, combined field/overall edits, checksums, optional matching SLAM output, 20-player batch names and export.
+PASS: ConvenienceSmoke — attach matching SLAM maps to existing CMGs, batch with paired sidecars, collision/partial-failure simulation.
+PASS: private fixture SHA-256 inputs preserved (10 CMG, 1 ROS).
+PASS: Android build, same package/signing key.
+NOT TESTED: real Android SAF provider operations, actual face-pack data/visual results, gameplay on 2.0. FaceSync requires a matching donor ROS and extracted IFF pack; unknown available storage requires manual check.
+User reports prior 1.2 attributes/autosave preservation and exact matching SLAM helper restored animations. No binary creator/editor changes in 2.0.
+
 MyCareer Creator 1.0.1 RC1
 Automated test coverage (2026-12-30):
 PASS Progressed MyCareer selector supports the 16-bit progress field and the 16-bit team index.

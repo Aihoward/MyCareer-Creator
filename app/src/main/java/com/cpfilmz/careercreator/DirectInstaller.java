@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import java.io.*;
 import java.util.*;
+import java.security.MessageDigest;
 
 /** SAF-only installation. Never accesses other apps' private storage or overwrites existing files. */
 public final class DirectInstaller {
@@ -13,14 +14,15 @@ public final class DirectInstaller {
         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
         DocumentsContract.Document.COLUMN_MIME_TYPE,
-        DocumentsContract.Document.COLUMN_FLAGS
+        DocumentsContract.Document.COLUMN_FLAGS,
+        DocumentsContract.Document.COLUMN_SIZE
     };
     private final ContentResolver resolver;
     public DirectInstaller(ContentResolver resolver){this.resolver=resolver;}
     private static final class Node {
-        final Uri uri,tree;final String id,name,mime;final int flags;
-        Node(Uri tree,String id,String name,String mime,int flags){
-            this.tree=tree;this.id=id;this.name=name;this.mime=mime;this.flags=flags;
+        final Uri uri,tree;final String id,name,mime;final int flags;final long size;
+        Node(Uri tree,String id,String name,String mime,int flags,long size){
+            this.tree=tree;this.id=id;this.name=name;this.mime=mime;this.flags=flags;this.size=size;
             uri=DocumentsContract.buildDocumentUriUsingTree(tree,id);
         }
         boolean directory(){return DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);}
@@ -32,7 +34,7 @@ public final class DirectInstaller {
         Uri document=DocumentsContract.buildDocumentUriUsingTree(tree,id);
         try(Cursor c=resolver.query(document,PROJ,null,null,null)){
             if(c==null||!c.moveToFirst())throw new IOException("Folder is unavailable. Select it again.");
-            Node n=new Node(tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3));
+            Node n=new Node(tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3),c.isNull(4)?-1:c.getLong(4));
             if(!n.directory())throw new IOException("Select a folder.");
             return n;
         }
@@ -42,7 +44,7 @@ public final class DirectInstaller {
         Uri q=DocumentsContract.buildChildDocumentsUriUsingTree(n.tree,n.id);
         try(Cursor c=resolver.query(q,PROJ,null,null,null)){
             if(c==null)throw new IOException("Cannot list "+n.name+". Check storage access.");
-            while(c.moveToNext())out.add(new Node(n.tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3)));
+            while(c.moveToNext())out.add(new Node(n.tree,c.getString(0),c.getString(1),c.getString(2),c.getInt(3),c.isNull(4)?-1:c.getLong(4)));
         }
         return out;
     }
@@ -77,6 +79,115 @@ public final class DirectInstaller {
     }
     private Set<String> names(Node n)throws IOException{
         Set<String> names=new LinkedHashSet<>();for(Node c:children(n))names.add(c.name);return names;
+    }
+    public static final class FaceScan{
+        public final FaceSync.Plan plan;public final long available;
+        private final Map<String,Node> source;private final Uri gameTree;
+        FaceScan(FaceSync.Plan plan,long available,Map<String,Node> source,Uri gameTree,Uri packTree){
+            this.plan=plan;this.available=available;this.source=source;this.gameTree=gameTree;
+        }
+    }
+    /** Scan only the selected extracted pack; never enumerate unrelated storage. */
+    private void indexPack(Node folder,String path,int depth,int[] visited,Set<String> seen,List<FaceSync.Asset> assets,Map<String,Node> source)throws IOException{
+        if(depth>12)throw new IOException("Pack directory nesting is too deep. Select a smaller extracted folder.");
+        if(!seen.add(folder.id))throw new IOException("Duplicate or circular folder in face pack.");
+        for(Node n:children(folder)){
+            if(++visited[0]>40000)throw new IOException("Pack exceeds the 40,000-entry scan limit. Select a smaller extracted folder.");
+            if(n.directory())indexPack(n,path+n.name+"/",depth+1,visited,seen,assets,source);
+            else{
+                int id=FaceSync.fileId(n.name);
+                if(id>=0){
+                    String name=path+n.name;
+                    if(source.put(name,n)!=null)throw new IOException("Duplicate pack path: "+name);
+                    assets.add(new FaceSync.Asset(name,id,n.size));
+                }
+            }
+        }
+    }
+    private Set<Integer> installedFaces(Node game)throws IOException{
+        Set<Integer> ids=new HashSet<>();
+        for(Node n:children(game)){int id=FaceSync.fileId(n.name);if(id>=0)ids.add(id);}
+        return ids;
+    }
+    /** Best effort only: many SAF providers do not expose a reliable free-space value. */
+    private long availableBytes(Uri tree){
+        try{
+            String id=DocumentsContract.getTreeDocumentId(tree);
+            Uri roots=DocumentsContract.buildRootsUri(tree.getAuthority());
+            String[] projection={DocumentsContract.Root.COLUMN_DOCUMENT_ID,DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
+            try(Cursor c=resolver.query(roots,projection,null,null,null)){
+                if(c!=null)while(c.moveToNext()){
+                    String base=c.getString(0);
+                    if(base!=null&&(id.equals(base)||id.startsWith(base.endsWith(":")||base.endsWith("/")?base:base+"/"))&&!c.isNull(1)){long n=c.getLong(1);return n>=0?n:-1;}
+                }
+            }
+        }catch(Exception ignored){}
+        return -1;
+    }
+    public FaceScan scanFaces(Uri gameTree,Uri packTree,List<FaceSync.Player> target,List<FaceSync.Player> donor,boolean includeOther)throws IOException{
+        validateGame(gameTree);
+        if(gameTree.equals(packTree))throw new IOException("Choose a separate extracted donor face pack, not the target game folder.");
+        Node game=root(gameTree);if(!game.canCreate())throw new IOException("Game folder is not writable.");
+        Node pack=root(packTree);
+        List<FaceSync.Asset> assets=new ArrayList<>();Map<String,Node> source=new HashMap<>();
+        indexPack(pack,"",0,new int[]{0},new HashSet<>(),assets,source);
+        FaceSync.Plan plan=FaceSync.plan(target,donor,assets,installedFaces(game),includeOther);
+        return new FaceScan(plan,availableBytes(gameTree),source,gameTree,packTree);
+    }
+    private byte[] hash(InputStream input,long limit)throws Exception{
+        try(InputStream in=input){
+            if(in==null)throw new IOException("Could not open file for verification.");
+            MessageDigest sha=MessageDigest.getInstance("SHA-256");byte[] b=new byte[65536];long count=0;int n;
+            while((n=in.read(b))!=-1){count+=n;if(count>limit)throw new IOException("Source size changed.");sha.update(b,0,n);}
+            if(count!=limit)throw new IOException("Source size changed or short copy.");
+            return sha.digest();
+        }
+    }
+    private void copyFace(Node folder,Node source,FaceSync.Match match,List<Uri> created)throws Exception{
+        String name=match.filename();
+        // Preflight all destination names again. Never overwrite or trust provider auto-renaming.
+        Set<String> ids=new HashSet<>();for(Node n:children(folder)){
+            ids.add(n.id);if(n.name.equalsIgnoreCase(name)||FaceSync.fileId(n.name)==match.destinationFace)throw new IOException("Face already exists: "+name);
+        }
+        if(source.uri.equals(folder.uri))throw new IOException("Invalid source.");
+        byte[] first=hash(resolver.openInputStream(source.uri),match.source.size);
+        Uri output=DocumentsContract.createDocument(resolver,folder.uri,"application/octet-stream",name);
+        if(output==null)throw new IOException("Could not create "+name);
+        if(ids.contains(DocumentsContract.getDocumentId(output)))throw new IOException("Provider returned an existing file.");
+        created.add(output);
+        try(Cursor c=resolver.query(output,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
+            if(c==null||!c.moveToFirst()||!name.equals(c.getString(0)))throw new IOException("Provider renamed the destination.");
+        }
+        try(InputStream in=resolver.openInputStream(source.uri);OutputStream out=resolver.openOutputStream(output,"w")){
+            if(in==null||out==null)throw new IOException("File unavailable.");
+            byte[] b=new byte[65536];long count=0;int n;
+            while((n=in.read(b))!=-1){count+=n;if(count>match.source.size)throw new IOException("Pack file changed since scan.");out.write(b,0,n);}
+            if(count!=match.source.size)throw new IOException("Pack file changed since scan.");out.flush();
+        }
+        if(!Arrays.equals(first,hash(resolver.openInputStream(output),match.source.size)))throw new IOException("SHA-256 verification failed for "+name);
+    }
+    /** Preserve completed verified files when a later copy fails. Only rollback the failed item. */
+    public String installFaces(FaceScan scan)throws IOException{
+        validateGame(scan.gameTree);Node game=root(scan.gameTree);
+        FaceSync.requireSpace(scan.plan.bytes,availableBytes(scan.gameTree));
+        int done=0;long bytes=0;StringBuilder log=new StringBuilder();
+        Set<Integer> existing=installedFaces(game);
+        for(FaceSync.Match m:scan.plan.matches)if(existing.contains(m.destinationFace))throw new IOException("Target changed since scan. Scan again before installing.");
+        for(FaceSync.Match m:scan.plan.matches){
+            if(Thread.currentThread().isInterrupted())throw new IOException("Installation interrupted after "+done+" verified faces.");
+            List<Uri> created=new ArrayList<>();
+            try{
+                FaceSync.requireSpace(m.source.size,availableBytes(scan.gameTree));
+                Node source=scan.source.get(m.source.path);if(source==null)throw new IOException("Pack file missing; scan again.");
+                copyFace(game,source,m,created);done++;bytes+=m.source.size;
+                log.append(m.name).append(": ").append(m.source.path).append(" → ").append(m.filename()).append("\n");
+            }catch(Exception e){
+                IOException failure=rollback(created,m.filename(),e);
+                String reason=failure.getMessage()==null?"Unknown write failure":failure.getMessage();
+                return "Stopped: "+done+" verified face(s) installed; remaining files untouched.\n"+m.name+": "+reason+"\n\n"+log;
+            }
+        }
+        return "Installed and SHA-256 verified "+done+" face(s), "+String.format(Locale.ROOT,"%.1f MiB",bytes/1048576.0)+". Original roster and existing faces unchanged.\n\n"+log;
     }
     public String validateSaves(Uri tree)throws IOException{
         Node n=root(tree);
