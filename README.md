@@ -2,7 +2,23 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## v2.0 RC1 — MyCareer toolkit
+## v2.0 RC2 — FaceScan Auto Sync without a second roster
+
+[Download signed v2.0 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.2.apk)
+
+Version code 17, same package and release certificate. RC2 changes only the FaceScan workflow and its guide; the proven MyCareer generation, editing, batch, SLAM, and backup engines are unchanged. The stable branch is unaffected.
+
+1. **Select your roster (.ROS)**, a **ZIP face pack or extracted folder**, and the writable NBA 2K14 game folder. There is no separate donor-roster selector.
+2. Scan. The app checks the expected target face filenames and indexes user-supplied pack files. ZIP entries are streamed in place; the app never extracts the entire archive to phone storage.
+3. Review exact player-name matches in file/folder names and any supported embedded name-ID CSV/text or PC ROS metadata. A matching name with a different source ID can be installed under the target ID. Unique SD variants are preferred where source IDs agree; conflicts and shared player IDs are not silently resolved.
+4. Same-number-only candidates are shown separately. Enable them only if you confirm that the pack's numbering matches your roster. Unknown anonymous IDs cannot prove a player's identity. When a team-folder and local number-sequence pattern has enough corroboration, the app shows review-only suggestions; manually confirm a candidate only if you know it belongs to that player. A searchable manual selector is available for known files.
+5. Install selected missing faces. Byte sizes and ZIP CRC are validated; selected ZIP files are SHA-256 checked against the scan, and every output is SHA-256 verified by readback. No existing faces/rosters are overwritten. A 512 MiB free-space reserve applies when supported by the storage provider. Unknown free space is explicitly shown. Partial failures preserve completed verified files and roll back failed new files when possible.
+
+**Format limits:** Standard ZIP with nested folders and extracted folders supported. RAR/7z and inner compressed archives must be extracted or repacked separately; simply renaming an archive does not work. Large ZIPs take time to scan and stream, and can be scanned without storing extracted copies. A 40,000-entry, 64 GiB decompressed scan budget, 32 MiB per face and bounded metadata parsing protect the app. Embedded maps may conflict; unknown or unsupported files are skipped rather than guessed.
+
+**Verification:** Signed APK built with the previous package/signing key. Synthetic ZIP regression tests passed (name/ID remap, SD selection, exact-ID opt-in, existing faces, manual conflict rejection, team-pattern suggestions, malformed ZIP inputs and selected byte/hash readback). Actual QOL2K target roster parsed successfully, and all 10 private CMG backup/restore fixtures passed. Input SHA-256 hashes unchanged. Actual Android storage-provider writes and real mod-pack identity/display still need a device check. No new gameplay test is needed for this change.
+
+## v2.0 RC1 — MyCareer toolkit (historical)
 
 [Download signed v2.0 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.1.apk)
 

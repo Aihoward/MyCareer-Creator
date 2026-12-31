@@ -10,8 +10,9 @@ public final class FaceSync {
     private static final Pattern FILE=Pattern.compile("(?i)^png([0-9]{1,5})\\.iff$");
     private FaceSync(){}
     public static final class Player {
-        public final String name;public final int face;public final boolean active;
-        public Player(String name,int face,boolean active){this.name=name;this.face=face;this.active=active;}
+        public final String name,team;public final int face;public final boolean active;
+        public Player(String name,int face,boolean active){this(name,face,active,"");}
+        public Player(String name,int face,boolean active,String team){this.name=name;this.face=face;this.active=active;this.team=team;}
     }
     public static final class Asset{
         public final String path;public final int face;public final long size;
@@ -43,7 +44,7 @@ public final class FaceSync {
     public static List<Player> roster(CareerEngine.Save save){
         if(save==null||save.career)throw new IllegalArgumentException("Choose a valid roster (.ROS), not a career.");
         List<Player> out=new ArrayList<>();
-        for(CareerEngine.Player p:save.players)if(!key(p.name).isEmpty())out.add(new Player(p.name,p.face,p.nbaTeams().size()==1));
+        for(CareerEngine.Player p:save.players)if(!key(p.name).isEmpty())out.add(new Player(p.name,p.face,p.nbaTeams().size()==1,p.teamLabel()));
         return out;
     }
     private static Map<String,Set<Integer>> byName(List<Player> players){

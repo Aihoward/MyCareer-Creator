@@ -1,3 +1,12 @@
+v2.0.0-rc.2 / version code 17 (2026-12-31)
+===================================================
+PASS: FacePackSmoke — synthetic ZIP streaming without extracting archive, name and embedded CSV matches remap to target ID, same-ID candidates opt-in, SD preference, installed ID preservation, manual assignment and conflicting identity refusal, team-offset-only suggestions, selected bytes/SHA verification, bad archive signature, path traversal, duplicate paths and changed selection refusal; real QOL2K roster parsed with no donor required.
+PASS: ToolkitSmoke — legacy face planner, 10 existing private CMG backup/restore cases and matching optional sidecars.
+PASS: input SHA-256 checks for 10 CMGs and QOL2K ROS unchanged.
+PASS: build, signature and version 17 / 2.0.0-rc.2.
+NOT TESTED: physical Android provider copy/rollback, real RD2K pack entries, native face appearance. Anonymous numeric IDs alone cannot identify a person. RAR/7z and nested compressed archives are not supported in-place.
+No change to career generation, editing, SLAM or backup engines.
+
 v2.0.0-rc.1 / version code 16 (2026-12-31)
 ===================================================
 PASS: ToolkitSmoke — conservative cross-roster name-to-ID matching with synthetic IFF inventory: unique name match, normalized accents, target ID rename, existing ID preservation, ambiguous/shared identities, absent/duplicate/invalid-size assets, inactive-player option, filename filtering, storage reserve. QOL2K.ROS parsed; 921 eligible entries against a synthetic inventory (not actual missing faces).

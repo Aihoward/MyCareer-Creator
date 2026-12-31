@@ -4,51 +4,128 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.*;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.*;
 import java.util.*;
 
-/** Only missing, unambiguous face IDs are copied from user-supplied packs. */
+/** One target roster and one face pack. Exact ID-only candidates require explicit approval. */
 public final class FaceSyncActivity extends ToolkitActivity {
-    private List<FaceSync.Player> target,donor;
-    private String targetName="Not selected",donorName="Not selected";
-    private Uri packTree;
-    private String packName="Not selected",gameName="Remembered game folder";
-    private boolean all=true;
+    private List<FaceSync.Player> target;
+    private String targetName="Not selected",packName="Not selected",gameName="Remembered game folder";
+    private Uri pack;
+    private boolean zip,all=true,sameIds=false;
     private DirectInstaller.FaceScan scan;
-    @Override public void onCreate(Bundle b){super.onCreate(b);render("Find missing files, then copy verified matches. Close the game first.");Uri remembered=new RememberedInputs(this).get(RememberedInputs.ROSTER);if(remembered!=null)loadRoster(remembered,true);}
+    private final Map<Integer,String> manual=new HashMap<>();
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);render("Find and install missing cyberfaces. Close the game first.");
+        Uri remembered=new RememberedInputs(this).get(RememberedInputs.ROSTER);if(remembered!=null)loadRoster(remembered);
+    }
+    private AutoFaceSync.Plan plan(){return AutoFaceSync.plan(target,scan.catalog,scan.installed,all,manual);}
+    private void invalidateScan(){scan=null;manual.clear();sameIds=false;}
+    private void progress(String message){runOnUiThread(()->{if(!closed&&busy)status.setText(message);});}
     private void render(String message){
         page("FACESCAN AUTO SYNC",message);
         LinearLayout setup=panel();label(setup,"1. Select your sources",19,true);
-        button(setup,"Choose target roster (.ROS)",false,()->pick(1,false,false));label(setup,targetName,14,false);
-        button(setup,"Choose donor roster (.ROS)",false,()->pick(2,false,false));label(setup,donorName,14,false);
-        button(setup,"Choose extracted donor faces folder",false,()->pick(3,true,false));label(setup,packName,14,false);
+        button(setup,"Choose roster (.ROS)",false,()->pick(1,false,false));label(setup,targetName,14,false);
+        button(setup,"Choose face pack (.ZIP)",true,()->pick(2,false,false));
+        button(setup,"Or choose extracted faces folder",false,()->pick(3,true,false));label(setup,packName,14,false);
         button(setup,"Choose NBA 2K14 game folder",false,()->pick(4,true,true));label(setup,gameTree==null?"Not selected":gameName,14,false);
-        label(setup,"The donor roster supplies player names and face IDs. Select the matching extracted pack, not ZIP/RAR files. Existing faces and both rosters are preserved.",14,false);
-        Switch others=new Switch(this);others.setText("Include other named players (free agents, historic teams)");others.setTextColor(TEXT);others.setChecked(all);add(setup,others,10);others.setOnCheckedChangeListener((v,on)->{if(busy){v.setChecked(all);return;}all=on;scan=null;render("Scope changed. Scan again.");});
+        label(setup,"No second roster needed. The app looks for names and ID maps inside the pack. ZIP files are read directly, without extracting the entire archive.",14,false);
+        Switch others=new Switch(this);others.setText("Include other named players (free agents, historic teams)");others.setTextColor(TEXT);others.setChecked(all);add(setup,others,10);others.setOnCheckedChangeListener((v,on)->{if(busy){v.setChecked(all);return;}all=on;manual.clear();render("Player scope updated.");});
         button(setup,"Scan for missing faces",true,()->scan());
         if(scan!=null){
-            LinearLayout report=panel();label(report,"2. Review matches",19,true);label(report,scan.plan.summary(),15,true);
+            AutoFaceSync.Plan p=plan();List<AutoFaceSync.Match> selected=p.selected(sameIds);
+            LinearLayout report=panel();label(report,"2. Review matches",19,true);label(report,p.summary(),16,true);label(report,scan.catalog.summary(),14,false);
             label(report,scan.available<0?"Free space unavailable from Android. Check your storage before installing.":String.format(Locale.ROOT,"Free storage: %.2f GiB (512 MiB reserve)",scan.available/1073741824.0),14,false);
-            label(report,"Only unique name-to-ID matches with one usable local pack file are eligible. Unmatched or ambiguous players are skipped.",14,false);
-            if(!scan.plan.matches.isEmpty()){
-                button(report,"Review all "+scan.plan.matches.size()+" matches",false,()->{StringBuilder s=new StringBuilder();for(FaceSync.Match m:scan.plan.matches)s.append(m.name).append("\n").append(m.source.path).append(" → ").append(m.filename()).append("\n\n");new AlertDialog.Builder(this).setTitle("Planned file copies").setMessage(s.toString()).setPositiveButton("Close",null).show();});
-                button(report,"Install "+scan.plan.matches.size()+" missing faces",true,()->confirm());
+            if(p.idOnly>0){
+                Switch same=new Switch(this);same.setText("Include same-ID candidates ("+p.idOnly+")");same.setTextColor(TEXT);same.setChecked(sameIds);add(report,same,6);
+                label(report,"Only turn this on if the pack uses your roster's numbering. Matching numbers alone do not prove a player's identity.",13,false);
+                same.setOnCheckedChangeListener((v,on)->{
+                    if(busy){v.setChecked(sameIds);return;}
+                    if(!on){sameIds=false;render("Same-ID candidates excluded.");return;}
+                    new AlertDialog.Builder(this).setTitle("Same ID, not verified name").setMessage("Enable only if the numbered faces in this pack use your roster's ID scheme. Otherwise use named/map matches or manually link known files.").setNegativeButton("Cancel",(d,w)->{sameIds=false;render("Same-ID candidates excluded.");}).setOnCancelListener(d->{sameIds=false;render("Same-ID candidates excluded.");}).setPositiveButton("Include",(d,w)->{sameIds=true;render("Same-ID candidates included. Review before installing.");}).show();
+                });
             }
+            if(!p.matches.isEmpty())button(report,"Review all "+p.matches.size()+" matches",false,()->review(p));
+            if(!p.unresolved.isEmpty())button(report,"View "+p.unresolved.size()+" unresolved players",false,()->showUnresolved(p));
+            if(!p.suggestions.isEmpty())button(report,"Review "+p.suggestions.size()+" possible team/ID-pattern matches",false,()->reviewSuggestions(p));
+            if(!p.eligible.isEmpty()&&!scan.catalog.assets.isEmpty())button(report,"Manually match a known face file",false,()->manualMatch(p));
+            if(!manual.isEmpty())button(report,"Clear manual matches",false,()->{manual.clear();render("Manual assignments cleared.");});
+            if(!selected.isEmpty()){
+                label(report,String.format(Locale.ROOT,"%d selected • %.1f MiB to install",selected.size(),AutoFaceSync.bytes(selected)/1048576.0),14,true);
+                button(report,"Install "+selected.size()+" missing faces",true,()->confirm(selected));
+            }else label(report,"No files ready to install. Review candidates or select a known missing player's file.",14,false);
         }
-        label(body,"Missing means no matching face filename exists in the game folder. This cannot detect a wrong-looking or damaged existing face.",13,false);
+        label(body,"Missing means the expected face filename is absent. Different IDs can only be matched from names/maps or a confirmed manual link; anonymous numbers do not identify people. Existing faces are never replaced. RAR/7z must be extracted or repacked as ZIP.",13,false);
     }
-    private void loadRoster(Uri uri,boolean isTarget){scan=null;render("Selecting roster…");work("Reading "+(isTarget?"target":"donor")+" roster…",()->{
-        String name=display(uri);if(!name.toLowerCase(Locale.ROOT).endsWith(".ros"))throw new IllegalArgumentException("Select a .ROS roster.");
-        return new AbstractMap.SimpleImmutableEntry<>(name,FaceSync.roster(CareerEngine.parse(read(uri,CareerEngine.MAX_FILE_SIZE),false)));
-    },result->{if(isTarget){target=result.getValue();targetName=result.getKey();}else{donor=result.getValue();donorName=result.getKey();}render("Roster verified.");});}
+    private void review(AutoFaceSync.Plan p){
+        StringBuilder s=new StringBuilder();for(AutoFaceSync.Match m:p.matches)s.append(m.player.name).append(" — ").append(m.evidence()).append("\n").append(m.source.path).append(" → ").append(m.filename()).append("\n\n");
+        new AlertDialog.Builder(this).setTitle("Planned file copies").setMessage(s.toString()).setPositiveButton("Close",null).show();
+    }
+    private void showUnresolved(AutoFaceSync.Plan p){
+        StringBuilder s=new StringBuilder("No unique usable file was identified for these players. They are not installed automatically.\n\n");
+        for(FaceSync.Player player:p.unresolved)s.append(player.name).append(" • png").append(player.face).append(".iff\n");
+        new AlertDialog.Builder(this).setTitle("Unresolved missing faces").setMessage(s.toString()).setPositiveButton("Close",null).show();
+    }
+    interface Chosen{void select(int i);}
+    /** Searchable, lazy list views avoid thousands of rendered rows on handhelds. */
+    private void choose(String title,List<String> options,Chosen chosen){
+        LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(16),dp(6),dp(16),dp(8));
+        EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Search name, ID or path");content.addView(search);
+        ListView list=new ListView(this);content.addView(list,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(320)));
+        List<Integer> indices=new ArrayList<>();ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);
+        Runnable refresh=()->{String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);indices.clear();adapter.setNotifyOnChange(false);adapter.clear();for(int i=0;i<options.size();i++)if(options.get(i).toLowerCase(Locale.ROOT).contains(q)){indices.add(i);adapter.add(options.get(i));}adapter.notifyDataSetChanged();};
+        refresh.run();search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}public void afterTextChanged(Editable e){}});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(content).setNegativeButton("Cancel",null).create();
+        list.setOnItemClickListener((a,v,pos,id)->{int selected=indices.get(pos);dialog.dismiss();chosen.select(selected);});dialog.show();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
+    private void reviewSuggestions(AutoFaceSync.Plan p){
+        List<FaceSync.Player> players=new ArrayList<>();List<String> labels=new ArrayList<>();
+        for(FaceSync.Player player:p.unresolved){AutoFaceSync.Suggestion h=p.suggestions.get(player.face);if(h!=null){players.add(player);labels.add(player.name+" → "+h.source.path+"\n"+h.explanation());}}
+        choose("Possible matches — confirm only if known",labels,i->{FaceSync.Player player=players.get(i);AutoFaceSync.Suggestion h=p.suggestions.get(player.face);confirmManual(player,h.source,h.explanation()+"\n\n");});
+    }
+    private void confirmManual(FaceSync.Player player,FacePack.Asset a,String context){
+        new AlertDialog.Builder(this).setTitle("Confirm player identity").setMessage(context+"You've identified "+a.path+" as "+player.name+"? It will be copied as png"+player.face+".iff. Only confirm if you know it is the correct face.").setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{
+            String old=manual.put(player.face,a.path);AutoFaceSync.Plan proposed=plan();boolean valid=false;
+            for(AutoFaceSync.Match m:proposed.matches)if(m.player.face==player.face&&m.kind==AutoFaceSync.Kind.MANUAL&&m.source==a)valid=true;
+            if(!valid){if(old==null)manual.remove(player.face);else manual.put(player.face,old);render("Manual match rejected: conflicting pack identity or file already assigned.");}else render("Manual match added for "+player.name+".");
+        }).show();
+    }
+    private void manualMatch(AutoFaceSync.Plan p){
+        List<String> players=new ArrayList<>();for(FaceSync.Player player:p.eligible)players.add(player.name+" • png"+player.face+".iff");
+        choose("Select missing player",players,i->{
+            FaceSync.Player player=p.eligible.get(i);List<FacePack.Asset> assets=new ArrayList<>();List<String> paths=new ArrayList<>();
+            for(FacePack.Asset a:scan.catalog.assets)if(a.id>0||FacePack.pathNames(a,Collections.singleton(FaceSync.key(player.name))).contains(FaceSync.key(player.name))){assets.add(a);paths.add(a.path);}
+            if(paths.isEmpty()){status.setText("No usable face candidates for this player.");return;}
+            choose("Select known file for "+player.name,paths,j->confirmManual(player,assets.get(j),""));
+        });
+    }
+    private void loadRoster(Uri uri){
+        invalidateScan();render("Selecting roster…");work("Reading roster…",()->{
+            String name=display(uri);if(!name.toLowerCase(Locale.ROOT).endsWith(".ros"))throw new IllegalArgumentException("Select a .ROS roster.");
+            return new AbstractMap.SimpleImmutableEntry<>(name,FaceSync.roster(CareerEngine.parse(read(uri,CareerEngine.MAX_FILE_SIZE),false)));
+        },result->{target=result.getValue();targetName=result.getKey();render("Roster verified.");});
+    }
     private void scan(){
-        if(target==null||donor==null||gameTree==null||packTree==null){status.setText("Choose both rosters, the donor pack folder and the game folder first.");return;}
-        scan=null;render("Preparing a scan…");work("Scanning face files and matching roster names…",()->installer().scanFaces(gameTree,packTree,target,donor,all),result->{scan=result;render("Scan complete. Review before writing any files.");});
+        if(target==null||gameTree==null||pack==null){status.setText("Choose your roster, a face pack and the game folder first.");return;}
+        invalidateScan();render("Preparing scan…");
+        work(zip?"Scanning ZIP — large packs may take a few minutes.":"Scanning face folder…",()->installer().scanFaces(gameTree,pack,zip,this::progress),result->{scan=result;render("Scan complete. Review matches before installing.");});
     }
-    private void confirm(){
-        DirectInstaller.FaceScan plan=scan;if(plan==null)return;
-        try{FaceSync.requireSpace(plan.plan.bytes,plan.available);}catch(Exception e){status.setText(e.getMessage());return;}
-        new AlertDialog.Builder(this).setTitle("Install missing cyberfaces?").setMessage(plan.plan.summary()+"\n\nOnly your supplied files will be copied. Close NBA 2K14 first. "+(plan.available<0?"Free space could not be checked. ":"")+"No existing files will be overwritten.").setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->work("Copying and verifying faces. Keep the app open…",()->installer().installFaces(plan),result->{scan=null;render(result);})).show();
+    private void confirm(List<AutoFaceSync.Match> selected){
+        DirectInstaller.FaceScan source=scan;if(source==null)return;
+        try{FaceSync.requireSpace(AutoFaceSync.bytes(selected),source.available);}catch(Exception e){status.setText(e.getMessage());return;}
+        int ids=0;for(AutoFaceSync.Match m:selected)if(m.kind==AutoFaceSync.Kind.ID_ONLY)ids++;
+        new AlertDialog.Builder(this).setTitle("Install missing cyberfaces?").setMessage(selected.size()+" faces, "+String.format(Locale.ROOT,"%.1f MiB",AutoFaceSync.bytes(selected)/1048576.0)+". "+(ids>0?ids+" based on matching numeric IDs, not verified names. ":"")+"Close NBA 2K14 first. "+(source.available<0?"Free space could not be checked. ":"")+"No existing files will be overwritten.").setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->work("Copying selected faces. Keep the app open…",()->installer().installFaces(source,selected,this::progress),result->{invalidateScan();render(result);})).show();
     }
-    @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();scan=null;if(code==1||code==2){loadRoster(u,code==1);}else if(code==3){packTree=u;packName=android.provider.DocumentsContract.getTreeDocumentId(u);render("Donor folder selected.");}else if(code==4){work("Checking game folder…",()->installer().validateGame(u),s->{rememberGame(u,data);gameName=s;render("Game folder verified.");});}}
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();invalidateScan();
+        if(code==1)loadRoster(u);
+        else if(code==2){
+            render("Checking ZIP…");work("Checking ZIP filename…",()->{String name=display(u);if(!name.toLowerCase(Locale.ROOT).endsWith(".zip"))throw new IllegalArgumentException("Choose a ZIP file; RAR/7z need extraction or repacking.");return name;},name->{pack=u;zip=true;packName=name;render("ZIP selected.");});
+        }else if(code==3){pack=u;zip=false;packName=android.provider.DocumentsContract.getTreeDocumentId(u);render("Extracted pack folder selected.");}
+        else if(code==4){render("Checking game folder…");work("Checking game folder…",()->installer().validateGame(u),s->{rememberGame(u,data);gameName=s;render("Game folder verified.");});}
+    }
 }

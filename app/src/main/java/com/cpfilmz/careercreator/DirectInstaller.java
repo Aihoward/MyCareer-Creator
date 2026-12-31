@@ -81,27 +81,42 @@ public final class DirectInstaller {
         Set<String> names=new LinkedHashSet<>();for(Node c:children(n))names.add(c.name);return names;
     }
     public static final class FaceScan{
-        public final FaceSync.Plan plan;public final long available;
-        private final Map<String,Node> source;private final Uri gameTree;
-        FaceScan(FaceSync.Plan plan,long available,Map<String,Node> source,Uri gameTree,Uri packTree){
-            this.plan=plan;this.available=available;this.source=source;this.gameTree=gameTree;
+        public final FacePack.Catalog catalog;public final long available;
+        public final Set<Integer> installed;
+        private final Map<String,Node> source;private final Uri gameTree,zip;
+        FaceScan(FacePack.Catalog catalog,long available,Set<Integer> installed,Map<String,Node> source,Uri gameTree,Uri zip){
+            this.catalog=catalog;this.available=available;this.installed=Collections.unmodifiableSet(new HashSet<>(installed));this.source=source;this.gameTree=gameTree;this.zip=zip;
         }
     }
     /** Scan only the selected extracted pack; never enumerate unrelated storage. */
-    private void indexPack(Node folder,String path,int depth,int[] visited,Set<String> seen,List<FaceSync.Asset> assets,Map<String,Node> source)throws IOException{
+    private void indexPack(Node folder,String path,int depth,int[] visited,Set<String> seen,FacePack.Catalog catalog,Map<String,Node> source,FacePack.Progress progress)throws IOException{
         if(depth>12)throw new IOException("Pack directory nesting is too deep. Select a smaller extracted folder.");
         if(!seen.add(folder.id))throw new IOException("Duplicate or circular folder in face pack.");
         for(Node n:children(folder)){
-            if(++visited[0]>40000)throw new IOException("Pack exceeds the 40,000-entry scan limit. Select a smaller extracted folder.");
-            if(n.directory())indexPack(n,path+n.name+"/",depth+1,visited,seen,assets,source);
+            if(Thread.currentThread().isInterrupted())throw new IOException("Scan cancelled.");
+            if(++visited[0]>FacePack.MAX_ENTRIES)throw new IOException("Pack exceeds the 40,000-entry scan limit. Select a smaller extracted folder.");
+            String name=FacePack.safePath(path+n.name);catalog.register(name);
+            if(n.directory())indexPack(n,name+"/",depth+1,visited,seen,catalog,source,progress);
+            else if(FacePack.face(name)){
+                long size=n.size;
+                if(size<0)try(InputStream in=resolver.openInputStream(n.uri)){
+                    if(in==null)throw new IOException("Pack file unavailable.");
+                    byte[] buf=new byte[65536];int count;size=0;while((count=in.read(buf))!=-1){size+=count;if(size>FaceSync.MAX_FACE_BYTES)break;}
+                }
+                catalog.addAsset(name,size,null);source.put(name,n);
+            }else if(FacePack.nested(name))catalog.nested++;
             else{
-                int id=FaceSync.fileId(n.name);
-                if(id>=0){
-                    String name=path+n.name;
-                    if(source.put(name,n)!=null)throw new IOException("Duplicate pack path: "+name);
-                    assets.add(new FaceSync.Asset(name,id,n.size));
+                int limit=catalog.metaLimit(name);
+                if(limit>0&&catalog.takeMetadata(name)){
+                    if(n.size>limit){catalog.ignoredMetadata++;continue;}
+                    try(InputStream in=resolver.openInputStream(n.uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                        if(in==null)throw new IOException("Metadata unavailable.");
+                        byte[] buf=new byte[16384];int count;while((count=in.read(buf))!=-1){if(count>limit-out.size())throw new IOException("Metadata exceeds limit.");out.write(buf,0,count);}
+                        catalog.metadata(name,out.toByteArray());
+                    }catch(Exception e){catalog.ignoredMetadata++;}
                 }
             }
+            if(progress!=null&&visited[0]%40==0)progress.report("Scanning folder: "+visited[0]+" entries");
         }
     }
     private Set<Integer> installedFaces(Node game)throws IOException{
@@ -124,15 +139,14 @@ public final class DirectInstaller {
         }catch(Exception ignored){}
         return -1;
     }
-    public FaceScan scanFaces(Uri gameTree,Uri packTree,List<FaceSync.Player> target,List<FaceSync.Player> donor,boolean includeOther)throws IOException{
+    public FaceScan scanFaces(Uri gameTree,Uri pack,boolean zip,FacePack.Progress progress)throws IOException{
         validateGame(gameTree);
-        if(gameTree.equals(packTree))throw new IOException("Choose a separate extracted donor face pack, not the target game folder.");
+        if(gameTree.equals(pack))throw new IOException("Choose a separate face pack, not the target game folder.");
         Node game=root(gameTree);if(!game.canCreate())throw new IOException("Game folder is not writable.");
-        Node pack=root(packTree);
-        List<FaceSync.Asset> assets=new ArrayList<>();Map<String,Node> source=new HashMap<>();
-        indexPack(pack,"",0,new int[]{0},new HashSet<>(),assets,source);
-        FaceSync.Plan plan=FaceSync.plan(target,donor,assets,installedFaces(game),includeOther);
-        return new FaceScan(plan,availableBytes(gameTree),source,gameTree,packTree);
+        Map<String,Node> source=new HashMap<>();FacePack.Catalog catalog;
+        if(zip)catalog=FacePack.scanZip(resolver.openInputStream(pack),progress);
+        else{catalog=new FacePack.Catalog();indexPack(root(pack),"",0,new int[]{0},new HashSet<>(),catalog,source,progress);}
+        return new FaceScan(catalog,availableBytes(gameTree),installedFaces(game),source,gameTree,zip?pack:null);
     }
     private byte[] hash(InputStream input,long limit)throws Exception{
         try(InputStream in=input){
@@ -143,14 +157,12 @@ public final class DirectInstaller {
             return sha.digest();
         }
     }
-    private void copyFace(Node folder,Node source,FaceSync.Match match,List<Uri> created)throws Exception{
+    private void copyFace(Node folder,InputStream input,byte[] expected,AutoFaceSync.Match match,List<Uri> created)throws Exception{
         String name=match.filename();
-        // Preflight all destination names again. Never overwrite or trust provider auto-renaming.
         Set<String> ids=new HashSet<>();for(Node n:children(folder)){
-            ids.add(n.id);if(n.name.equalsIgnoreCase(name)||FaceSync.fileId(n.name)==match.destinationFace)throw new IOException("Face already exists: "+name);
+            ids.add(n.id);if(n.name.equalsIgnoreCase(name)||FaceSync.fileId(n.name)==match.player.face)throw new IOException("Face already exists: "+name);
         }
-        if(source.uri.equals(folder.uri))throw new IOException("Invalid source.");
-        byte[] first=hash(resolver.openInputStream(source.uri),match.source.size);
+        if(input==null)throw new IOException("Source unavailable.");
         Uri output=DocumentsContract.createDocument(resolver,folder.uri,"application/octet-stream",name);
         if(output==null)throw new IOException("Could not create "+name);
         if(ids.contains(DocumentsContract.getDocumentId(output)))throw new IOException("Provider returned an existing file.");
@@ -158,36 +170,61 @@ public final class DirectInstaller {
         try(Cursor c=resolver.query(output,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
             if(c==null||!c.moveToFirst()||!name.equals(c.getString(0)))throw new IOException("Provider renamed the destination.");
         }
-        try(InputStream in=resolver.openInputStream(source.uri);OutputStream out=resolver.openOutputStream(output,"w")){
-            if(in==null||out==null)throw new IOException("File unavailable.");
+        MessageDigest sha=FacePack.digest();
+        try(OutputStream out=resolver.openOutputStream(output,"w")){
+            if(out==null)throw new IOException("File unavailable.");
             byte[] b=new byte[65536];long count=0;int n;
-            while((n=in.read(b))!=-1){count+=n;if(count>match.source.size)throw new IOException("Pack file changed since scan.");out.write(b,0,n);}
+            while((n=input.read(b))!=-1){
+                if(Thread.currentThread().isInterrupted())throw new IOException("Installation cancelled.");
+                count+=n;if(count>match.source.size)throw new IOException("Pack file changed since scan.");out.write(b,0,n);sha.update(b,0,n);
+            }
             if(count!=match.source.size)throw new IOException("Pack file changed since scan.");out.flush();
         }
-        if(!Arrays.equals(first,hash(resolver.openInputStream(output),match.source.size)))throw new IOException("SHA-256 verification failed for "+name);
+        byte[] written=sha.digest();
+        if(expected!=null&&!Arrays.equals(expected,written))throw new IOException("Source changed since scan. Rescan the pack.");
+        if(!Arrays.equals(written,hash(resolver.openInputStream(output),match.source.size)))throw new IOException("SHA-256 verification failed for "+name);
     }
-    /** Preserve completed verified files when a later copy fails. Only rollback the failed item. */
-    public String installFaces(FaceScan scan)throws IOException{
+    /** Preserve completed verified files; roll back only a failed new item. */
+    public String installFaces(FaceScan scan,List<AutoFaceSync.Match> matches,FacePack.Progress progress)throws IOException{
         validateGame(scan.gameTree);Node game=root(scan.gameTree);
-        FaceSync.requireSpace(scan.plan.bytes,availableBytes(scan.gameTree));
-        int done=0;long bytes=0;StringBuilder log=new StringBuilder();
-        Set<Integer> existing=installedFaces(game);
-        for(FaceSync.Match m:scan.plan.matches)if(existing.contains(m.destinationFace))throw new IOException("Target changed since scan. Scan again before installing.");
-        for(FaceSync.Match m:scan.plan.matches){
-            if(Thread.currentThread().isInterrupted())throw new IOException("Installation interrupted after "+done+" verified faces.");
-            List<Uri> created=new ArrayList<>();
-            try{
-                FaceSync.requireSpace(m.source.size,availableBytes(scan.gameTree));
-                Node source=scan.source.get(m.source.path);if(source==null)throw new IOException("Pack file missing; scan again.");
-                copyFace(game,source,m,created);done++;bytes+=m.source.size;
-                log.append(m.name).append(": ").append(m.source.path).append(" → ").append(m.filename()).append("\n");
-            }catch(Exception e){
-                IOException failure=rollback(created,m.filename(),e);
-                String reason=failure.getMessage()==null?"Unknown write failure":failure.getMessage();
-                return "Stopped: "+done+" verified face(s) installed; remaining files untouched.\n"+m.name+": "+reason+"\n\n"+log;
+        FaceSync.requireSpace(AutoFaceSync.bytes(matches),availableBytes(scan.gameTree));
+        int[] done={0};long[] bytes={0};StringBuilder log=new StringBuilder();
+        Set<Integer> existing=installedFaces(game);Set<Integer> planned=new HashSet<>();
+        Map<String,AutoFaceSync.Match> paths=new HashMap<>();
+        for(AutoFaceSync.Match m:matches){
+            if(!FaceSync.validId(m.player.face)||existing.contains(m.player.face)||!planned.add(m.player.face))throw new IOException("Target changed or conflicts with another selected face. Scan again.");
+            if(paths.put(m.source.path,m)!=null||!scan.catalog.assets.contains(m.source))throw new IOException("Invalid or duplicate pack selection.");
+        }
+        class Writer{
+            void write(AutoFaceSync.Match m,InputStream input,byte[] expected)throws IOException{
+                List<Uri> created=new ArrayList<>();
+                try{
+                    FaceSync.requireSpace(m.source.size,availableBytes(scan.gameTree));
+                    copyFace(game,input,expected,m,created);done[0]++;bytes[0]+=m.source.size;
+                    log.append(m.player.name).append(": ").append(m.source.path).append(" → ").append(m.filename()).append(" (").append(m.evidence()).append(")\n");
+                    if(progress!=null)progress.report("Installed and verified "+done[0]+" / "+matches.size()+" faces");
+                }catch(Exception e){throw rollback(created,m.filename(),e);}
             }
         }
-        return "Installed and SHA-256 verified "+done+" face(s), "+String.format(Locale.ROOT,"%.1f MiB",bytes/1048576.0)+". Original roster and existing faces unchanged.\n\n"+log;
+        Writer writer=new Writer();
+        try{
+            if(scan.zip!=null){
+                List<FacePack.Asset> selected=new ArrayList<>();for(AutoFaceSync.Match m:matches)selected.add(m.source);
+                FacePack.selected(resolver.openInputStream(scan.zip),selected,(asset,input)->{
+                    if(asset.sha==null)throw new IOException("Missing scan digest. Rescan ZIP.");
+                    writer.write(paths.get(asset.path),input,asset.sha);
+                },progress);
+            }else for(AutoFaceSync.Match m:matches){
+                if(Thread.currentThread().isInterrupted())throw new IOException("Installation cancelled.");
+                Node source=scan.source.get(m.source.path);if(source==null)throw new IOException("Pack file missing; scan again.");
+                byte[] expected=hash(resolver.openInputStream(source.uri),m.source.size);
+                try(InputStream in=resolver.openInputStream(source.uri)){writer.write(m,in,expected);}
+            }
+        }catch(Exception e){
+            String reason=e.getMessage()==null?"Unknown read/write failure":e.getMessage();
+            return "Stopped: "+done[0]+" verified face(s) installed; remaining files untouched.\n"+reason+"\n\n"+log;
+        }
+        return "Installed and SHA-256 verified "+done[0]+" face(s), "+String.format(Locale.ROOT,"%.1f MiB",bytes[0]/1048576.0)+". Original roster and existing faces unchanged.\n\n"+log;
     }
     public String validateSaves(Uri tree)throws IOException{
         Node n=root(tree);
