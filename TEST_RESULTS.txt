@@ -1,3 +1,11 @@
+v2.1.0 / version code 26 (2026-12-31)
+OWNER PASS RC4 Odin 3: owner reported everything in the combined checklist
+worked, including face browsing, queue, replacement/undo and export. Private
+Missing_Players.txt confirms 15 unresolved QOL2K roster players. No new gameplay
+test requested. Stable promotion of the verified RC4 feature set; only version
+labels changed. Signed with original certificate, alignment verified.
+APK SHA-256: f605237c142404dfb9c0437bc3ad59ba8126662a7efc1357c84f1d4d0cdf4816
+
 v2.1.0-rc.4 / version code 25 (2026-12-31)
 OWNER PASS RC3: 4 additional extracted pack IFFs displayed recognizable full-color
 3D previews; deliberate cross-player swap loaded in-game, with appearance and

@@ -2,6 +2,12 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.1.0 — Stable release
+
+[Download MyCareer Creator v2.1.0 (signed APK)](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/main/downloads/MyCareer_Creator_v2.1.0.apk)
+
+Version code 26. Promoted from owner-tested RC4: the owner confirmed the combined Odin 3 checklist passed and exported a QOL2K report with 15 unresolved players. Same feature code, same release certificate; only version labels updated. Missing faces, explicit reversible tests/replacements, accurate name evidence where available, full-color inspector, queue, saved ZIP index and history remain as described below. Unknown/anonymous IFFs are not automatically identified. Cross-player appearance differences are not repaired by roster edits. No gameplay retest required for this promotion.
+
 ## v2.1 RC4 — Faster face review, reversible installs
 
 [Download signed v2.1 RC4 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.4.apk)
