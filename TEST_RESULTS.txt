@@ -1,3 +1,29 @@
+v2.1.0-rc.4 / version code 25 (2026-12-31)
+OWNER PASS RC3: 4 additional extracted pack IFFs displayed recognizable full-color
+3D previews; deliberate cross-player swap loaded in-game, with appearance and
+tattoo mismatch. In-game appearance settings are intentionally not modified.
+PASS RC4 original shader + revised overlay draw condition on all three private
+IFF variants, straight and 40-degree views with overlay hidden, and visible
+overlay controls; 9 GLES renders with zero GL errors. Visual review confirms the
+dark forehead band disappears on the affected sample; no lost skin geometry.
+PASS FaceHistorySmoke: write-ahead verified backup, new face receipt, stacked
+replacement restore, refusal on unrelated folder and external edits, failed
+write handling, interrupted partial state recovery backup retained, restart and
+new-face removal. Test uses pure mock storage; SAF provider behavior pending.
+PASS FacePackMemorySmoke: verified ZIP directory parity, persistent asset
+digests/name maps, changed CRC rejection, distinct URI, unavailable or corrupt
+cache rejection. Existing selected-entry SHA validation retained.
+PASS all existing toolkit/FacePack/ZIP/report/index/lookup/preview/IFF regression
+tests and all original private CMG/ROS/IFF SHA-256 checks.
+PASS Android compilation, versionCode 25, original certificate, v2/v3 signature
+and alignment. APK SHA-256: 51a8c639941fc11bd99a086bbd46a221b107d9f67b5645d40237148d87583f3d
+LIMITATIONS: new UI, persisted Android URI access, SAF replace/undo, queue,
+and actual device runtime need a short owner smoke check. Unknown IFF variants
+may still lack full color; shared eye/mouth/accessory shaders remain approximate.
+Temporary queue session-only; replacement recovery originals kept in app
+private files. Export original before clearing app data/uninstalling. No private
+assets distributed. Career, editor, SLAM and save engines unchanged.
+
 v2.1.0-rc.3 / version code 24 (2026-12-31)
 PASS three private PC IFF variants, each with 5 textures and 13 draw ranges:
   DXT5 HD: 38,954 vertices / 39,881 triangles;

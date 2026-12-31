@@ -3,7 +3,7 @@ set -euo pipefail
 FIXTURES=$(realpath "${1:?Pass a private directory containing ROS and CMG fixtures}")
 cd "$(dirname "$0")/.."
 mkdir -p build/toolkit-test
-SRC=(app/src/main/java/com/cpfilmz/careercreator/{CareerEngine,CareerEditor,SlamAnimations,InstallNames,WindowsInstaller,FaceSync,FacePack,AutoFaceSync,CareerBackup,FaceScanReport,ZipDirectoryProbe,PreviewFaceMatcher,FacePlayerLookup,FacePackIndex,IffFaceDecoder}.java tests/ToolkitSmoke.java tests/FacePackSmoke.java tests/FaceReportSmoke.java tests/PreviewFaceSmoke.java tests/FacePlayerLookupSmoke.java tests/FacePackIndexSmoke.java tests/IffFaceSmoke.java)
+SRC=(app/src/main/java/com/cpfilmz/careercreator/{CareerEngine,CareerEditor,SlamAnimations,InstallNames,WindowsInstaller,FaceSync,FacePack,AutoFaceSync,CareerBackup,FaceScanReport,ZipDirectoryProbe,PreviewFaceMatcher,FacePlayerLookup,FacePackIndex,IffFaceDecoder,FaceHistory,FacePackMemory}.java tests/ToolkitSmoke.java tests/FacePackSmoke.java tests/FaceReportSmoke.java tests/PreviewFaceSmoke.java tests/FacePlayerLookupSmoke.java tests/FacePackIndexSmoke.java tests/IffFaceSmoke.java tests/FaceHistorySmoke.java tests/FacePackMemorySmoke.java)
 if [[ -n "${ECJ_JAR:-}" ]]; then
   java -jar "$ECJ_JAR" -source 17 -target 17 -proc:none -d build/toolkit-test "${SRC[@]}"
 else
@@ -16,3 +16,6 @@ java -cp build/toolkit-test com.cpfilmz.careercreator.PreviewFaceSmoke
 java -cp build/toolkit-test com.cpfilmz.careercreator.FacePlayerLookupSmoke
 java -cp build/toolkit-test com.cpfilmz.careercreator.FacePackIndexSmoke
 java -cp build/toolkit-test com.cpfilmz.careercreator.IffFaceSmoke "$FIXTURES"
+
+java -cp build/toolkit-test com.cpfilmz.careercreator.FaceHistorySmoke
+java -cp build/toolkit-test com.cpfilmz.careercreator.FacePackMemorySmoke

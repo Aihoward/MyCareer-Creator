@@ -28,8 +28,10 @@ final class FaceMeshView extends GLSurfaceView{
     }
     void reset(){renderer.yaw=0;renderer.pitch=0;renderer.zoom=1;requestRender();}
     void changeTexture(Bitmap bitmap){queueEvent(()->renderer.setImage(bitmap));requestRender();}
+    void showAccessory(boolean on){queueEvent(()->renderer.accessory=on);requestRender();}
     void useMaterials(){queueEvent(()->renderer.mode=renderer.face.materialPreview()?2:0);requestRender();}
     @Override public boolean onTouchEvent(MotionEvent event){
+        if(getParent()!=null){int action=event.getActionMasked();getParent().requestDisallowInterceptTouchEvent(action!=MotionEvent.ACTION_UP&&action!=MotionEvent.ACTION_CANCEL);}
         pinch.onTouchEvent(event);
         float x=event.getX(),y=event.getY();
         if(event.getActionMasked()==MotionEvent.ACTION_MOVE&&event.getPointerCount()==1&&!pinch.isInProgress()){
@@ -39,13 +41,13 @@ final class FaceMeshView extends GLSurfaceView{
     }
     // These shaders are kept as constants for independent ES 2.0 compilation tests.
     static final String VERTEX="attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUV; uniform mat4 uMVP; uniform mat4 uModel; varying vec2 uv; varying vec3 nrm; void main(){ gl_Position=uMVP*vec4(aPos,1.0); nrm=(uModel*vec4(aNorm,0.0)).xyz; uv=aUV; }";
-    static final String FRAGMENT="precision mediump float; varying vec2 uv; varying vec3 nrm; uniform sampler2D uTex; uniform int uMaterial; uniform vec3 uHairColor; void main(){vec3 n=normalize(nrm); float light=.68+.32*max(dot(n,normalize(vec3(.25,.45,1.0))),0.0); vec4 texel=texture2D(uTex,clamp(uv,0.0,1.0)); vec3 base=vec3(.82,.80,.77); if(uMaterial==1 || uMaterial==7) base=texel.rgb; else if(uMaterial==6){if(texel.a<.30)discard; base=texel.rgb; light=.78+.22*abs(dot(n,normalize(vec3(.25,.45,1.0))));} else if(uMaterial==0)base=uHairColor; else if(uMaterial==2)base=vec3(.29,.16,.13); else if(uMaterial==3){float r=length(uv-vec2(.5,.5)); vec3 sclera=vec3(.87,.85,.80); vec3 iris=mix(vec3(.20,.15,.10),vec3(.06,.05,.04),smoothstep(.09,.14,r)); base=mix(iris,sclera,smoothstep(.135,.155,r)); base=mix(vec3(.025),base,smoothstep(.045,.065,r));} gl_FragColor=vec4(base*light,1.0);}";
+    static final String FRAGMENT="precision mediump float; varying vec2 uv; varying vec3 nrm; uniform sampler2D uTex; uniform int uMaterial; uniform vec3 uHairColor; void main(){vec3 n=normalize(nrm); float light=.76+.24*max(dot(n,normalize(vec3(.25,.45,1.0))),0.0); vec4 texel=texture2D(uTex,clamp(uv,0.0,1.0)); vec3 base=vec3(.82,.80,.77); if(uMaterial==1 || uMaterial==7) base=texel.rgb; else if(uMaterial==6){if(texel.a<.30)discard; base=texel.rgb; light=.78+.22*abs(dot(n,normalize(vec3(.25,.45,1.0))));} else if(uMaterial==0)base=uHairColor; else if(uMaterial==2)base=vec3(.29,.16,.13); else if(uMaterial==3){float r=length(uv-vec2(.5,.5)); vec3 sclera=vec3(.87,.85,.80); vec3 iris=mix(vec3(.20,.15,.10),vec3(.06,.05,.04),smoothstep(.09,.14,r)); base=mix(iris,sclera,smoothstep(.135,.155,r)); base=mix(vec3(.025),base,smoothstep(.045,.065,r));} gl_FragColor=vec4(base*light,1.0);}";
     private static final class Model implements GLSurfaceView.Renderer{
         final IffFaceDecoder.Face face;final FloatBuffer verts;final ShortBuffer indices;final int count;
         final float[] proj=new float[16],model=new float[16],mvp=new float[16],view=new float[16],mv=new float[16];
         final float[] hairColor={.15f,.12f,.10f};
         volatile float yaw,pitch,zoom=1;
-        int program,tex,skinTex,hairTex,mode;Bitmap image;
+        int program,tex,skinTex,hairTex,mode;Bitmap image;boolean accessory;
         Model(IffFaceDecoder.Face face){
             this.face=face;IffFaceDecoder.Mesh mesh=face.mesh;
             verts=ByteBuffer.allocateDirect(mesh.vertices.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();verts.put(mesh.vertices).position(0);
@@ -96,10 +98,13 @@ final class FaceMeshView extends GLSurfaceView{
             String[] names={"aPos","aNorm","aUV"};int[] offs={0,3,6},sizes={3,3,2},locs=new int[3];
             for(int i=0;i<3;i++){int h=GLES20.glGetAttribLocation(program,names[i]);locs[i]=h;if(h<0)continue;verts.position(offs[i]);GLES20.glEnableVertexAttribArray(h);GLES20.glVertexAttribPointer(h,sizes[i],GLES20.GL_FLOAT,false,32,verts);}
             if(mode==2&&face.materialPreview()){
+                // Slot 0 is an untextured forehead/accessory overlay in the
+                // observed meshes (a band across the face). Hide by default;
+                // it can still be inspected via the accessory toggle.
                 // The cornea and eyelash maps are shared game resources, not present
                 // in this IFF. Skip their transparent overlays; neutral eye/mouth
                 // shading is a preview approximation, not recovered identity data.
-                for(IffFaceDecoder.Part p:face.mesh.parts)if(p.material!=4&&p.material!=5)draw(p.material,p.material==6?hairTex:p.material==1?skinTex:tex,p.first,p.count);
+                for(IffFaceDecoder.Part p:face.mesh.parts)if(p.material!=4&&p.material!=5&&(p.material!=0||accessory))draw(p.material,p.material==6?hairTex:p.material==1?skinTex:tex,p.first,p.count);
             }else draw(mode==1?7:8,tex,0,count);
             for(int h:locs)if(h>=0)GLES20.glDisableVertexAttribArray(h);
         }

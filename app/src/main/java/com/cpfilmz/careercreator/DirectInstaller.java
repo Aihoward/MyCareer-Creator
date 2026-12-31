@@ -8,7 +8,8 @@ import java.io.*;
 import java.util.*;
 import java.security.MessageDigest;
 
-/** SAF-only installation. Never accesses other apps' private storage or overwrites existing files. */
+/** SAF-only installation. Never accesses other apps' private storage. Existing
+ * files are protected except explicit backed-up cyberface replacements. */
 public final class DirectInstaller {
     private static final String[] PROJ={
         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -149,14 +150,13 @@ public final class DirectInstaller {
         }catch(Exception ignored){}
         return -1;
     }
-    public FaceScan scanFaces(Uri gameTree,Uri pack,boolean zip,FacePack.Progress progress)throws IOException{
+    public FaceScan scanFaces(Uri gameTree,Uri pack,boolean zip,FacePack.Progress progress,FacePackMemory cache,boolean force)throws IOException{
         validateGame(gameTree);
         if(gameTree.equals(pack))throw new IOException("Choose a separate face pack, not the target game folder.");
         Node game=root(gameTree);if(!game.canCreate())throw new IOException("Game folder is not writable.");
         Map<String,Node> source=new HashMap<>();FacePack.Catalog catalog;ZipDirectoryProbe.Result central=null;
         if(zip){
-            catalog=FacePack.scanZip(resolver.openInputStream(pack),progress);
-            if(progress!=null)progress.report("Checking ZIP directory for skipped entries…");
+            if(progress!=null)progress.report("Checking ZIP directory and saved index…");
             long length=-1;
             try(Cursor c=resolver.query(pack,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))length=c.getLong(0);}catch(Exception ignored){}
             try{
@@ -167,6 +167,11 @@ public final class DirectInstaller {
                     if(!central.complete&&central.bytes<0)central=ZipDirectoryProbe.Result.unavailable(length,central.note);
                 }
             }catch(Exception e){central=ZipDirectoryProbe.Result.unavailable(length,"Provider does not expose a seekable ZIP descriptor.");}
+            catalog=!force&&cache!=null?cache.load(pack.toString(),central):null;
+            if(catalog==null){
+                catalog=FacePack.scanZip(resolver.openInputStream(pack),progress);
+                if(cache!=null)try{cache.save(pack.toString(),catalog,central);}catch(IOException ignored){}
+            }else if(progress!=null)progress.report("Verified saved ZIP index — no full decompression needed.");
         }
         else{catalog=new FacePack.Catalog();indexPack(root(pack),"",0,new int[]{0},new HashSet<>(),catalog,source,progress);}
         return new FaceScan(catalog,availableBytes(gameTree),installedFaces(game),source,gameTree,zip?pack:null,central);
@@ -179,33 +184,6 @@ public final class DirectInstaller {
             if(count!=limit)throw new IOException("Source size changed or short copy.");
             return sha.digest();
         }
-    }
-    private void copyFace(Node folder,InputStream input,byte[] expected,AutoFaceSync.Match match,List<Uri> created)throws Exception{
-        String name=match.filename();
-        Set<String> ids=new HashSet<>();for(Node n:children(folder)){
-            ids.add(n.id);if(n.name.equalsIgnoreCase(name)||FaceSync.fileId(n.name)==match.player.face)throw new IOException("Face already exists: "+name);
-        }
-        if(input==null)throw new IOException("Source unavailable.");
-        Uri output=DocumentsContract.createDocument(resolver,folder.uri,"application/octet-stream",name);
-        if(output==null)throw new IOException("Could not create "+name);
-        if(ids.contains(DocumentsContract.getDocumentId(output)))throw new IOException("Provider returned an existing file.");
-        created.add(output);
-        try(Cursor c=resolver.query(output,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
-            if(c==null||!c.moveToFirst()||!name.equals(c.getString(0)))throw new IOException("Provider renamed the destination.");
-        }
-        MessageDigest sha=FacePack.digest();
-        try(OutputStream out=resolver.openOutputStream(output,"w")){
-            if(out==null)throw new IOException("File unavailable.");
-            byte[] b=new byte[65536];long count=0;int n;
-            while((n=input.read(b))!=-1){
-                if(Thread.currentThread().isInterrupted())throw new IOException("Installation cancelled.");
-                count+=n;if(count>match.source.size)throw new IOException("Pack file changed since scan.");out.write(b,0,n);sha.update(b,0,n);
-            }
-            if(count!=match.source.size)throw new IOException("Pack file changed since scan.");out.flush();
-        }
-        byte[] written=sha.digest();
-        if(expected!=null&&!Arrays.equals(expected,written))throw new IOException("Source changed since scan. Rescan the pack.");
-        if(!Arrays.equals(written,hash(resolver.openInputStream(output),match.source.size)))throw new IOException("SHA-256 verification failed for "+name);
     }
     /** Read only one selected asset, verified against the ZIP scan (or folder size).
      * The inspected byte array is also the exact byte array used for manual installation. */
@@ -231,21 +209,66 @@ public final class DirectInstaller {
         if(in.read()!=-1)throw new IOException("Face length changed.");
         return bytes;
     }
-    /** Install only bytes actually previewed, to an explicitly confirmed missing target. */
-    public String installInspectedFace(Uri tree,AutoFaceSync.Match match,byte[] bytes)throws IOException{
-        if(match==null||match.kind!=AutoFaceSync.Kind.MANUAL||!FaceSync.validId(match.player.face)||bytes==null||bytes.length!=match.source.size||!match.source.usable())throw new IOException("Invalid inspected face selection.");
+    /** Exact numeric slot lookup. Refuse duplicate IDs, folders and aliases. */
+    private Node faceNode(Node game,int id)throws IOException{
+        Node result=null;String name="png"+id+".iff";
+        for(Node n:children(game))if(FaceSync.fileId(n.name)==id){
+            if(result!=null||n.directory()||!n.name.equalsIgnoreCase(name))throw new IOException("Ambiguous or noncanonical face slot: "+name);
+            result=n;
+        }
+        return result;
+    }
+    private byte[] faceBytes(Node n)throws IOException{
+        if(n==null)return null;
+        try(InputStream in=resolver.openInputStream(n.uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IOException("Face unavailable: "+n.name);
+            byte[] buf=new byte[65536];int count;
+            while((count=in.read(buf))!=-1){if(count>FaceSync.MAX_FACE_BYTES-out.size())throw new IOException("Face exceeds backup size limit.");out.write(buf,0,count);}
+            return out.toByteArray();
+        }
+    }
+    private void overwriteExact(Node n,byte[] bytes)throws IOException{
+        try(OutputStream out=resolver.openOutputStream(n.uri,"wt")){
+            if(out==null)throw new IOException("Cannot write "+n.name);out.write(bytes);out.flush();
+        }
+        if(!Arrays.equals(bytes,faceBytes(n)))throw new IOException("Write verification failed for "+n.name);
+    }
+    FaceHistory.Access faceAccess(Uri tree)throws IOException{
         validateGame(tree);Node game=root(tree);
-        FaceSync.requireSpace(bytes.length,availableBytes(tree));
-        List<Uri> created=new ArrayList<>();
-        try{
-            byte[] expected=FacePack.digest().digest(bytes);
-            if(match.source.sha!=null&&!Arrays.equals(expected,match.source.sha))throw new IOException("Inspected face differs from scan.");
-            copyFace(game,new ByteArrayInputStream(bytes),expected,match,created);
-        }catch(Exception e){throw rollback(created,match.filename(),e);}
-        return "Installed and SHA-256 verified "+match.filename()+" for "+match.player.name+". Original roster and existing faces unchanged.";
+        return new FaceHistory.Access(){
+            public byte[] read(int id)throws IOException{return faceBytes(faceNode(game,id));}
+            public void write(int id,byte[] old,byte[] data)throws IOException{
+                Node n=faceNode(game,id);if(!Arrays.equals(old,faceBytes(n)))throw new IOException("Face changed since confirmation.");
+                if(old==null){
+                    List<Uri> created=new ArrayList<>();
+                    try{writeNew(game,"png"+id+".iff","application/octet-stream",data,created);}
+                    catch(Exception e){throw rollback(created,"png"+id+".iff",e);}
+                }else{
+                    if((n.flags&DocumentsContract.Document.FLAG_SUPPORTS_WRITE)==0)throw new IOException("Provider does not allow replacing this file.");
+                    try{overwriteExact(n,data);}
+                    catch(Exception e){
+                        try{overwriteExact(n,old);}catch(Exception recovery){throw new IOException("Write failed and immediate rollback failed. Export the original recovery backup before playing.",recovery);}
+                        throw new IOException("Replacement failed; original bytes restored.",e);
+                    }
+                }
+            }
+            public void remove(int id,byte[] expected)throws IOException{
+                Node n=faceNode(game,id);if(n==null||!Arrays.equals(expected,faceBytes(n)))throw new IOException("Face changed since confirmation.");
+                if((n.flags&DocumentsContract.Document.FLAG_SUPPORTS_DELETE)==0||!DocumentsContract.deleteDocument(resolver,n.uri))throw new IOException("Provider refused to remove "+n.name);
+            }
+        };
+    }
+    /** Install exact inspected bytes; replacement requires explicit selection and a verified backup. */
+    public String installInspectedFace(Uri tree,AutoFaceSync.Match match,byte[] bytes,FaceHistory history,boolean replace)throws IOException{
+        if(match==null||match.kind!=AutoFaceSync.Kind.MANUAL||!FaceSync.validId(match.player.face)||bytes==null||bytes.length!=match.source.size||!match.source.usable())throw new IOException("Invalid inspected face selection.");
+        validateGame(tree);FaceSync.requireSpace(bytes.length,availableBytes(tree));
+        byte[] expected=FacePack.digest().digest(bytes);
+        if(match.source.sha!=null&&!Arrays.equals(expected,match.source.sha))throw new IOException("Inspected face differs from scan.");
+        history.apply(tree.toString(),match.player.name,match.player.face,bytes,replace,faceAccess(tree));
+        return "Installed and SHA-256 verified "+match.filename()+" for "+match.player.name+". "+(replace?"Original face backed up.":"New face can be removed via undo.")+" Roster unchanged.";
     }
     /** Preserve completed verified files; roll back only a failed new item. */
-    public String installFaces(FaceScan scan,List<AutoFaceSync.Match> matches,FacePack.Progress progress)throws IOException{
+    public String installFaces(FaceScan scan,List<AutoFaceSync.Match> matches,FacePack.Progress progress,FaceHistory history)throws IOException{
         if(scan.central!=null&&scan.central.differences(scan.catalog)>0)throw new IOException("ZIP scan and central directory differ. Do not install from this scan.");
         validateGame(scan.gameTree);Node game=root(scan.gameTree);
         FaceSync.requireSpace(AutoFaceSync.bytes(matches),availableBytes(scan.gameTree));
@@ -258,13 +281,15 @@ public final class DirectInstaller {
         }
         class Writer{
             void write(AutoFaceSync.Match m,InputStream input,byte[] expected)throws IOException{
-                List<Uri> created=new ArrayList<>();
                 try{
                     FaceSync.requireSpace(m.source.size,availableBytes(scan.gameTree));
-                    copyFace(game,input,expected,m,created);done[0]++;bytes[0]+=m.source.size;
+                    byte[] inspected=readExactFace(input,m.source);
+                    if(expected==null||!Arrays.equals(expected,FaceHistory.sha(inspected)))throw new IOException("Source changed since scan.");
+                    history.apply(scan.gameTree.toString(),m.player.name,m.player.face,inspected,false,faceAccess(scan.gameTree));
+                    done[0]++;bytes[0]+=m.source.size;
                     log.append(m.player.name).append(" — Your roster: ").append(m.player.team.isEmpty()?"No current NBA team":m.player.team).append("\nPack path: ").append(m.source.path).append(" → ").append(m.filename()).append(" (").append(m.evidence()).append(")\n");
                     if(progress!=null)progress.report("Installed and verified "+done[0]+" / "+matches.size()+" faces");
-                }catch(Exception e){throw rollback(created,m.filename(),e);}
+                }catch(Exception e){throw new IOException(e.getMessage(),e);}
             }
         }
         Writer writer=new Writer();

@@ -2,6 +2,18 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.1 RC4 — Faster face review, reversible installs
+
+[Download signed v2.1 RC4 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.4.apk)
+
+Version code 25. The 3D inspector hides the separate forehead accessory overlay by default to remove the false headband; an optional switch reveals it. Original skin/hair and the three supported IFF layouts remain unchanged, with gently adjusted lighting. Shared eye, mouth and accessory shaders are still approximations. From a scanned pack, use **Previous / Next** to browse the current filtered results (SD variants first). Unreadable variants can be skipped. **Hide known installed players** keeps unidentified files visible while filtering named installed players. Extracted folders are best for fast preview navigation; ZIP selections still stream to the requested entry.
+
+**Match by name** keeps the missing-only policy. The app remembers confirmed names against the exact inspected SHA-256, not a numeric ID; matching files show the remembered name on future inspection, with an option to forget it. Use **Add to queue** to stage up to 20 inspected missing faces (256 MiB maximum, temporary app-cache files); review and install together, or remove entries. The queue lasts for the current screen session, not a process restart. Existing automatic batch matching remains missing-only. **Replace / test** is a separate, deliberate single-face workflow allowing any unambiguous eligible roster slot, including existing IFFs. Tests and replacements never teach an identity. Original replacement bytes are verified and stored in private app history before an overwrite; all RC4 installs have individual undo receipts. **Face installation history / undo** removes a newly installed file or restores an original only if the expected state matches; edits outside the app are refused. Export the original backup if necessary, especially before clearing app data or uninstalling. The game must be closed. Interrupted writes with unknown destination bytes require manual recovery from the exported original. No original game, roster, or animation data is distributed.
+
+The last selected pack is remembered if Android grants persistent access. Saved ZIP indexes contain metadata and per-IFF hashes only. A fresh central-directory comparison must agree before reuse; install/inspect still verify selected IFF bytes. **Force full ZIP rescan** is available. Extracted folders are indexed again without reading known-size IFF bodies. **Export missing players list (.txt)** lists unresolved roster players, actual teams and target IDs; these are unresolved in this pack, not proof that a face does not exist.
+
+Owner confirmed RC3 full-color previews for four additional faces and a deliberate cross-player test loaded in game. Different player body/head/skin/accessory settings can produce distorted faces or misplaced tattoos; RC4 does not attempt to change the roster or guarantee native visual fidelity. No career, SLAM or save engine changes. Desktop fixture, rendering, history and cached-index tests passed; real Android provider and UI smoke tests remain pending.
+
 ## v2.1 RC3 — Automatic full-color IFF compatibility
 
 [Download signed v2.1 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.3.apk)
