@@ -1,3 +1,21 @@
+v2.2.0-rc.1 / version code 27 (2026-12-31)
+PASS FaceNameEvidenceSmoke: normalized exact full names, explicit local
+preview ID evidence (unrelated same IDs excluded), duplicate bytes, remembered
+exact names preferred where unambiguous, imported community review gate,
+conflicting claims refused, coverage of existing players, valid map roundtrip
+and malformed/conflicting map rejection. Real QOL2K roster + 15 private
+report names aligned with synthetic donor paths/bytes, NOT real pack matches.
+PASS full previous toolkit, roster, backup, pack, ZIP/report, preview matcher,
+lookup/index, IFF decoder, reversible history and saved ZIP-index tests.
+PASS private ROS/CMG/IFF and report SHA-256 checks (unchanged).
+PASS build, Android code 27 / 2.2.0-rc.1, original signing certificate,
+v2/v3 verification and alignment.
+APK SHA-256: bb45b091aa952584c360f47358887c4d122e6ba1e2d62781a1d287acbb4b6ee9
+LIMITATIONS: deep folder scan/import/export/availability UI and actual Android
+SAF runtime require owner smoke check. Anonymous IFFs without evidence remain
+unknown; no claim actual missed players exist in ARD2K pack. No body/tattoo
+appearance changes. Career and animation engines unchanged.
+
 v2.1.0 / version code 26 (2026-12-31)
 OWNER PASS RC4 Odin 3: owner reported everything in the combined checklist
 worked, including face browsing, queue, replacement/undo and export. Private

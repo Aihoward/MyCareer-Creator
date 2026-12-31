@@ -39,6 +39,11 @@ public final class FacePack {
         /** Explicit pack claims, including names not on the target roster, to prevent ID collisions. */
         final Map<Integer,Set<String>> idNames=new HashMap<>();
         final Map<String,Set<Integer>> nameIds=new HashMap<>();
+        // Reconciled face-specific evidence, rebuilt for the chosen roster and
+        // exact source checksums; never serialized as a static pack claim.
+        final Map<String,Set<String>> linkedNames=new HashMap<>();
+        final Map<String,String> localIdentity=new HashMap<>(),communityIdentity=new HashMap<>();
+        final Set<String> previewIdentity=new HashSet<>();
         public int maps,nested,ignoredMetadata,oversize;
         private int metadataRead,rostersRead;
         private final Set<String> paths=new HashSet<>();

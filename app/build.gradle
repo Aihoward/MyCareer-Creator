@@ -6,8 +6,8 @@ android {
         applicationId 'com.cpfilmz.careercreator'
         minSdk 26
         targetSdk 34
-        versionCode 26
-        versionName '2.1.0'
+        versionCode 27
+        versionName '2.2.0-rc.1'
     }
     buildTypes {
         release { minifyEnabled false }

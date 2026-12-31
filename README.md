@@ -2,6 +2,18 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.2 RC1 — Roster-to-pack name reconciliation
+
+[Download signed v2.2 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.0-rc.1.apk)
+
+Version code 27; development branch only, stable v2.1.0 remains on main. Select ROS and a ZIP or extracted pack, then **Scan roster + face pack**. Game folder is optional for read-only availability; select it and scan again before installing. **Find player by name / pack availability** searches the entire roster, including already-installed players and the names outside the active installation scope. Details distinguish named matches, inferred/same-ID candidates, conflicts, checksum matches and unresolved names. Review or inspect matching files directly; existing faces remain protected by the normal install workflow.
+
+Name matching now handles exact full names with filename punctuation, accents, benign quality/CF/version tags, and explicit last-name/first-name comma order. It also connects named preview images carrying an explicit png ID to that ID only in the same pack group. It does not pair unlabeled images/files by order. Exact previously confirmed file SHA-256 identities are considered during scan rather than only after opening the viewer. Byte-identical duplicates inherit the complete set of supported claims and do not require re-identification; conflicts block automatic installs. Different content variants remain distinct. Folder **Deep file scan** reads IFF bytes in place (default on; optional for quick name-only scans), while ZIP indexes already include digests. The original cache validation and per-file install SHA verification are retained. Deep scans can take time for multi-gigabyte packs. No assets extracted or modified during scan.
+
+**Export my confirmed identities** produces a small text file of local checksum/name pairs, not cyberfaces or roster data. **Import community identity map** accepts that format; imported claims stay separate, conflicting imports are refused, and exact-file community matches require explicit review/selection. Deliberate replacement/test assignments are not learned. Full 3D inspection, queue, missing-only installs, backups and guarded undo remain available. This does not identify an anonymous, never-before-seen IFF without name evidence or a confirmed checksum. It cannot guarantee the 15 unresolved players are supplied in the selected pack, or fix cross-player body/skin/tattoo settings.
+
+All desktop regressions passed, including name/preview-ID matching, missing-only protection, conflict rejection, local/remote SHA matching, duplicate handling, and coverage for an already-installed player. All 15 names from the owner's real missing-player report matched synthetic differently numbered sources in an offline test; actual ARD2K face availability was not verified. No private fixtures distributed. Device UI/deep-read/import-export smoke check pending. Career, editor, SLAM and save engine code unchanged.
+
 ## v2.1.0 — Stable release
 
 [Download MyCareer Creator v2.1.0 (signed APK)](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/main/downloads/MyCareer_Creator_v2.1.0.apk)

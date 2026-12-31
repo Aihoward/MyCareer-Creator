@@ -21,7 +21,7 @@ final class FacePackIndex {
             if(!inferred.isEmpty())s.append("\nInferred name: ").append(String.join(", ",inferred));
             if(!targets.isEmpty()){
                 s.append("\n\nSelected roster:");
-                for(FaceSync.Player p:targets)s.append("\n").append(p.name).append(" — ").append(p.team.isEmpty()?"No current NBA team":p.team).append("\nTarget: ").append(FaceSync.validId(p.face)?"png"+p.face+".iff":"Invalid ID").append(" • ").append(installed.contains(p.face)?"Face file present":"Face file missing").append(!includeOther&&!p.active?" • Outside active filter":"");
+                for(FaceSync.Player p:targets)s.append("\n").append(p.name).append(" — ").append(p.team.isEmpty()?"No current NBA team":p.team).append("\nTarget: ").append(FaceSync.validId(p.face)?"png"+p.face+".iff":"Invalid ID").append(" • ").append(installed==null?"Game folder not checked":installed.contains(p.face)?"Face file present":"Face file missing").append(!includeOther&&!p.active?" • Outside active filter":"");
             }else s.append("\n\nNo named counterpart found in the selected roster.");
             if(names.isEmpty())s.append("\nA numeric filename alone cannot identify a player.");
             if(names.size()>1)s.append("\nConflicting names: installation from this index is blocked.");
@@ -67,7 +67,7 @@ final class FacePackIndex {
         }
         for(FacePack.Asset a:catalog.assets)if(a.usable()){
             Row r=rows.computeIfAbsent(assetKey(a),k->new Row(k,a.id));r.usable++;r.files.add(a.path);
-            r.explicit.addAll(FacePack.pathNames(a,known));
+            r.explicit.addAll(FacePack.pathNames(a,known));r.explicit.addAll(catalog.linkedNames.getOrDefault(a.path,Collections.emptySet()));
         }
         for(Row r:rows.values())if(r.id>=0)r.explicit.addAll(catalog.idNames.getOrDefault(r.id,Collections.emptySet()));
         for(PreviewFaceMatcher.Link link:PreviewFaceMatcher.infer(catalog,rosterIds,rosterNames).values()){
