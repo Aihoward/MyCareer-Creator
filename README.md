@@ -2,9 +2,15 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## v1.2 RC2 — source-only follow-up (APK pending)
+## v1.2 RC2 — Combined editing preview
 
-Owner reported that RC1 tests passed except the cyberface change. RC2 removes cyberface editing from the screen and engine; all player face IDs are preserved and the selected face ID is shown read-only. Jersey editing and optional SLAM assignment editing remain. The RC2 regression suite has been updated but not run: the build environment was unavailable, so no RC2 APK has been built, signed or published. The RC1 APK below remains unchanged; do not use its cyberface-edit option.
+[Download signed v1.2 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.2.apk)
+
+Version code 14, same package and release certificate. Retains the owner-confirmed RC1 jersey/SLAM editor and v1.1 batch workflows. Cyberface editing has been removed from UI and engine; every existing face ID is preserved.
+
+**One existing career, one export:** open Career tools → Career Editor, import your CMG, change the jersey number, supported attributes (25–99), shot/drive tendencies (0–100) and optionally the experimental stored overall (25–99). Overall is editable only when both stored values match and are in range; NBA 2K14 may recalculate its actual overall. You can set supported attributes to 99 or reset inputs. Import matching optional SLAM career-specific INIs if desired. Preview and export a new filename; existing output files are refused, and your imported file remains unchanged. Transfer the CMG and any matching SLAM INIs to the game folders. Use your established Save As workflow if necessary.
+
+This preview includes 18 attribute fields (close, mid-range, ball handling, three-point, free throw, standing and driving layup, dunk, standing dunk, block, steal, speed, stamina, vertical, two rebounding fields, quickness, strength), and six shot/drive tendencies. Labels are inferred from field structure, independent historical ratings and fixture comparisons; individual mappings and native persistence still need an in-game test. No isolated edit claims or promise of a guaranteed 99 overall. Skill points and other unmapped fields remain locked: no reliable PC CMG balance field has been established. No change to progression, current team, native animations or career generation.
 
 ## v1.2 RC1 — Career editor preview (historical)
 

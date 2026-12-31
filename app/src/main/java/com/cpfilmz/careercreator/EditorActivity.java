@@ -27,7 +27,8 @@ public final class EditorActivity extends Activity {
     private final EnumMap<SlamAnimations.Kind,List<String>> keys=new EnumMap<>(SlamAnimations.Kind.class);
     private LinearLayout body;
     private TextView status;
-    private EditText jersey,name;
+    private EditText jersey,name,overall;
+    private final EnumMap<CareerEditor.Field,EditText> fields=new EnumMap<>(CareerEditor.Field.class);
     private CareerEditor.Session session;
     private CareerEditor.Output pending;
     private boolean busy,closed;
@@ -49,9 +50,9 @@ public final class EditorActivity extends Activity {
     }
     private void render(String message){
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(BG);body=column();body.setPadding(dp(16),dp(14),dp(16),dp(24));sc.addView(body);setContentView(sc);
-        choices.clear();keys.clear();
+        choices.clear();keys.clear();fields.clear();overall=null;
         button(body,"‹ Back to Career Creator",false,()->finish());
-        label(body,"CAREER EDITOR",24,TEXT,true);label(body,"v1.2 preview • Edit an existing career",14,MUTED,false);
+        label(body,"CAREER EDITOR",24,TEXT,true);label(body,"v1.2 RC2 • Edit an existing career",14,MUTED,false);
         LinearLayout importPanel=panel();
         button(importPanel,session==null?"Choose existing MyCareer (.CMG)":"Choose a different career",true,()->pickFile(PICK_CMG));
         label(importPanel,"Your source file is never overwritten. Close the game before transferring an edited copy.",14,MUTED,false);
@@ -62,6 +63,25 @@ public final class EditorActivity extends Activity {
             label(edits,"Cyberface (read-only): png"+session.face+".iff",14,MUTED,false);
             jersey=input(edits,"Jersey number — "+session.jerseyLabel(),Integer.toString(session.jersey),true);
             label(edits,"Your selected player's cyberface is preserved. Jersey numbers 0–99 are supported; leave special stored codes unchanged.",13,MUTED,false);
+            LinearLayout ratings=panel();label(ratings,"Overall & attributes",19,TEXT,true);
+            label(ratings,"Preview mappings • 25–99. Choose the values you want to change. Your game may calculate overall again using its own formula.",13,MUTED,false);
+            if(session.overallEditable()){
+                overall=input(ratings,"Stored overall (experimental)",Integer.toString(session.overall),true);
+            }else label(ratings,"Stored overall: "+session.overall+" / "+session.overallCopy+" — read-only because stored values disagree or are outside range.",13,MUTED,false);
+            button(ratings,"Set supported attributes to 99",false,()->{
+                for(CareerEditor.Field f:fields.keySet())if(f.attribute)fields.get(f).setText("99");
+            });
+            addFields(ratings,true);
+            LinearLayout tendencies=panel();label(tendencies,"Shot & drive tendencies",19,TEXT,true);
+            label(tendencies,"0–100 • Changes AI decisions, not shot success. Preview mappings; game behavior needs testing.",13,MUTED,false);
+            addFields(tendencies,false);
+            button(ratings,"Reset ratings to original",false,()->{
+                if(overall!=null)overall.setText(Integer.toString(session.overall));
+                for(CareerEditor.Field f:fields.keySet())if(f.attribute)fields.get(f).setText(Integer.toString(session.value(f)));
+            });
+            button(tendencies,"Reset tendencies to original",false,()->{
+                for(CareerEditor.Field f:fields.keySet())if(!f.attribute)fields.get(f).setText(Integer.toString(session.value(f)));
+            });
             LinearLayout animation=panel();label(animation,"SLAM animations (optional)",19,TEXT,true);
             label(animation,"Import the exact career-specific INIs, not the roster INIs. Choose an existing assignment to copy; all other players retain their entries. Your selected player's cyberface ID is preserved.",13,MUTED,false);
             mapPanel(animation,SlamAnimations.Kind.SIGNATURE,PICK_SIG,"SigExt");
@@ -72,17 +92,34 @@ public final class EditorActivity extends Activity {
             button(export,"Preview changes & export",true,()->preview());
         }
         LinearLayout later=panel();label(later,"Not editable yet",17,TEXT,true);
-        label(later,"Attributes / overall, skill points, tendencies, native animations, team and starting role. These fields stay locked until their save format is verified.",13,MUTED,false);
+        label(later,"Skill points, other unmapped attributes and tendencies, native animations, team and starting role. These fields remain locked until their save format is verified.",13,MUTED,false);
         status=label(body,message,14,TEXT,true);status.setTextIsSelectable(true);
+    }
+    private void addFields(LinearLayout parent,boolean attributes){
+        LinearLayout row=null;int count=0;
+        for(CareerEditor.Field f:CareerEditor.Field.values()){
+            if(f.attribute!=attributes)continue;
+            if(count%2==0){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);add(parent,row,2);}
+            LinearLayout cell=column();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+            if(count%2==0)lp.rightMargin=dp(8);row.addView(cell,lp);count++;
+            if(session.editable(f))fields.put(f,input(cell,f.label,Integer.toString(session.value(f)),true));
+            else label(cell,f.label+": "+session.value(f)+" (read-only)",13,MUTED,false);
+        }
+        if(count%2!=0&&row!=null)row.addView(new View(this),new LinearLayout.LayoutParams(0,0,1));
     }
     private void renderPreservingEdits(String message){
         String j=jersey.getText().toString(),n=name.getText().toString();
+        String o=overall==null?null:overall.getText().toString();
+        EnumMap<CareerEditor.Field,String> drafts=new EnumMap<>(CareerEditor.Field.class);
+        for(CareerEditor.Field f:fields.keySet())drafts.put(f,fields.get(f).getText().toString());
         EnumMap<SlamAnimations.Kind,String> selected=new EnumMap<>(SlamAnimations.Kind.class);
         for(SlamAnimations.Kind k:choices.keySet()){
             int index=choices.get(k).getSelectedItemPosition();
             if(index>=0&&index<keys.get(k).size())selected.put(k,keys.get(k).get(index));
         }
         render(message);jersey.setText(j);name.setText(n);
+        if(overall!=null&&o!=null)overall.setText(o);
+        for(CareerEditor.Field f:drafts.keySet())if(fields.containsKey(f))fields.get(f).setText(drafts.get(f));
         for(SlamAnimations.Kind k:selected.keySet())if(choices.containsKey(k)){
             int index=keys.get(k).indexOf(selected.get(k));if(index>=0)choices.get(k).setSelection(index);
         }
@@ -139,10 +176,22 @@ public final class EditorActivity extends Activity {
     private void preview(){
         try{
             final int j=Integer.parseInt(jersey.getText().toString().trim());
+            final Integer o=overall==null?null:Integer.valueOf(overall.getText().toString().trim());
+            final EnumMap<CareerEditor.Field,Integer> edits=new EnumMap<>(CareerEditor.Field.class);
+            if(o!=null&&(o<25||o>99))throw new IllegalArgumentException("Overall must be 25–99.");
+            for(CareerEditor.Field f:fields.keySet()){
+                int v;
+                try{v=Integer.parseInt(fields.get(f).getText().toString().trim());}
+                catch(NumberFormatException invalid){throw new IllegalArgumentException("Enter a number for "+f.label+".");}
+                if(v<f.min()||v>f.max())throw new IllegalArgumentException(f.label+" must be "+f.min()+"–"+f.max()+".");
+                if(v!=session.value(f))edits.put(f,v);
+            }
             String raw=name.getText().toString().trim();final String n=raw.toUpperCase(Locale.ROOT).endsWith(".CMG")?raw.substring(0,raw.length()-4)+".CMG":raw+".CMG";
             final EnumMap<SlamAnimations.Kind,SlamAnimations.MapFile> mapCopy=new EnumMap<>(maps);
             final EnumMap<SlamAnimations.Kind,String> donors=new EnumMap<>(SlamAnimations.Kind.class);
             StringBuilder change=new StringBuilder(session.player+" • "+session.team+"\nCyberface: unchanged ("+session.face+")\nJersey code: "+session.jersey+" → "+j+"\nNew career: "+n);
+            if(o!=null&&o!=session.overall)change.append("\nOverall: ").append(session.overall).append(" → ").append(o).append(" (may recalculate)");
+            for(CareerEditor.Field f:edits.keySet())change.append("\n").append(f.attribute?"":"Tendency: ").append(f.label).append(": ").append(session.value(f)).append(" → ").append(edits.get(f));
             for(SlamAnimations.Kind k:mapCopy.keySet()){
                 Spinner picker=choices.get(k);String donor=picker==null?null:keys.get(k).get(picker.getSelectedItemPosition());if(donor!=null)donors.put(k,donor);
                 change.append("\n").append(k.directory).append(donor==null?": unchanged copy":": copy assignment "+donor);
@@ -151,7 +200,7 @@ public final class EditorActivity extends Activity {
             final CareerEditor.Session current=session;
             new AlertDialog.Builder(this).setTitle("Confirm new edited copy").setMessage(change.toString()).setNegativeButton("Cancel",null).setPositiveButton("Export new copy",(d,w)->{
                 busy=true;status.setText("Verifying edited copy…");worker.execute(()->{try{
-                    CareerEditor.Output out=CareerEditor.export(current,n,j,mapCopy,donors);
+                    CareerEditor.Output out=CareerEditor.export(current,n,j,o,edits,mapCopy,donors);
                     runOnUiThread(()->{busy=false;if(!closed){pending=out;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);startActivityForResult(i,PICK_FOLDER);}});
                 }catch(Exception e){runOnUiThread(()->showError(e));}});
             }).show();

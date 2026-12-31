@@ -19,11 +19,25 @@ public class EditorSmoke{
             tested++;
             check(Arrays.equals(original,s.edit(s.jersey)),"No-op differs");
             int newJersey=s.jersey==77?35:77;
-            byte[] out=s.edit(newJersey);
+            EnumMap<CareerEditor.Field,Integer> changes=new EnumMap<>(CareerEditor.Field.class);
+            for(CareerEditor.Field f:CareerEditor.Field.values())if(s.editable(f))changes.put(f,s.value(f)==f.max()?f.min():f.max());
+            check(changes.size()>=12,"Insufficient recognized editor fields");
+            Integer overall=s.overallEditable()?(s.overall==99?85:99):null;
+            byte[] out=s.edit(newJersey,overall,changes);
             CareerEditor.Session edited=CareerEditor.open(out,"Edited.CMG");
             check(edited.face==s.face&&edited.jersey==newJersey&&edited.slot==s.slot&&edited.progress==s.progress&&edited.team.equals(s.team)&&edited.player.equals(s.player),"Readback mismatch");
+            for(CareerEditor.Field f:changes.keySet())check(edited.value(f)==changes.get(f),"Field reparse mismatch: "+f);
+            if(overall!=null)check(edited.overall==overall&&edited.overallCopy==overall,"Overall pair readback failed");
+            else check(edited.overall==s.overall&&edited.overallCopy==s.overallCopy,"Locked overall changed");
             check(Arrays.equals(saved,original)&&Arrays.equals(original,Files.readAllBytes(path)),"Original changed");
-            check(s.jersey>99||Arrays.equals(original,edited.edit(s.jersey)),"Reversible edits failed"); // special codes remain preserve-only
+            check(s.jersey>99||Arrays.equals(original,CareerEditor.open(s.edit(newJersey),"JerseyOnly.CMG").edit(s.jersey)),"Reversible jersey failed");
+            var unchanged=new EnumMap<CareerEditor.Field,Integer>(CareerEditor.Field.class);
+            for(CareerEditor.Field f:CareerEditor.Field.values())if(s.editable(f))unchanged.put(f,s.value(f));
+            check(Arrays.equals(original,s.edit(s.jersey,s.overall,unchanged)),"Unchanged fields lost original encoding");
+            reject(()->s.edit(s.jersey,null,Map.of(CareerEditor.Field.THREE,100)));
+            reject(()->s.edit(s.jersey,null,Map.of(CareerEditor.Field.SHOT_TENDENCY,101)));
+            reject(()->s.edit(s.jersey,100,Map.of()));
+            if(!s.overallEditable())reject(()->s.edit(s.jersey,s.overall==99?98:99,Map.of()));
             reject(()->s.edit(-1));reject(()->s.edit(s.jersey==101?102:101));reject(()->s.edit(65536));
             byte[] broken=original.clone();broken[0]^=1;reject(()->CareerEditor.open(broken,"Bad.CMG"));
             if(!InstallNames.isExportedCareerName(s.filename))continue;
@@ -35,11 +49,11 @@ public class EditorSmoke{
             maps.put(SlamAnimations.Kind.SIGNATURE,s.importAnimation(sig.getBytes(),s.filename+".ini",SlamAnimations.Kind.SIGNATURE));
             maps.put(SlamAnimations.Kind.GOTO,s.importAnimation(go.getBytes(),s.filename+".ini",SlamAnimations.Kind.GOTO));
             donors.put(SlamAnimations.Kind.SIGNATURE,d);donors.put(SlamAnimations.Kind.GOTO,d);
-            CareerEditor.Output zip=CareerEditor.export(s,"Edited.CMG",newJersey,maps,donors);
+            CareerEditor.Output zip=CareerEditor.export(s,"Edited.CMG",newJersey,overall,changes,maps,donors);
             int count=0;
             try(ZipInputStream z=new ZipInputStream(new ByteArrayInputStream(zip.bytes))){
                 ZipEntry e;while((e=z.getNextEntry())!=null){count++;byte[] b=z.readAllBytes();String text=new String(b,StandardCharsets.UTF_8);
-                    if(e.getName().equals("Saves/Edited.CMG"))check(Arrays.equals(b,s.edit(newJersey)),"ZIP CMG differs");
+                    if(e.getName().equals("Saves/Edited.CMG"))check(Arrays.equals(b,out),"ZIP CMG differs");
                     if(e.getName().contains("SigExt"))check(text.contains(g+"=11,12,13 ; target")&&text.contains(d+"=11,12,13 ; donor")&&text.contains("9999=4,5,6"),"Signature entries changed incorrectly");
                     if(e.getName().contains("GotoShotExt"))check(text.contains(g+"=TestSetB")&&text.contains("9999=TestSetC"),"Go-to entries changed incorrectly");
                 }
@@ -53,6 +67,6 @@ public class EditorSmoke{
         }
         }
         check(tested>=4&&accepted>=4,"Not enough compatible fixtures");
-        System.out.println("PASS: "+tested+" career fixtures: no-op, jersey-only editing, preserved cyberface, independent reparse, checksums, source preservation; "+accepted+" matching INI/ZIP cases, conflict and ambiguity refusals.");
+        System.out.println("PASS: "+tested+" career fixtures: no-op, combined jersey/attributes/tendencies and guarded overall, preserved cyberface, independent reparse, checksums, source preservation; "+accepted+" matching INI/ZIP cases, conflict and ambiguity refusals.");
     }
 }

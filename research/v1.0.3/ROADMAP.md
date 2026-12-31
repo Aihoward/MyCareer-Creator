@@ -42,3 +42,6 @@ The v1.1 RC1 implementation caps the queue at 20 and returns an in-app per-playe
 4. Build/sign with the existing release key, verify package/version/signature and publish a release only at the appropriate verification level. Maintain accurate release notes; avoid calling an untested engine modification a permanent fix.
 
 RC2 decision after owner RC1 testing: cyberface edits are out of scope. Keep the chosen player's face ID read-only; jersey editing and optional external SLAM assignments remain. Prepare/build RC2 when the execution environment is available. Continue research on attributes and skill points rather than testing face IDs.
+
+
+RC2 combined preview: remove cyberface editing; add an allowlisted experimental ratings/tendency schema, guarded paired stored overall edit, reset/max supported attributes controls, one copy export. Skill points are not exposed until a verified PC save offset/encoding is established. The editor checks exact modified bit boundaries, CRC, reparse, identity, every face ID, and team membership. Native persistence and labels must be checked together on a disposable copied career.

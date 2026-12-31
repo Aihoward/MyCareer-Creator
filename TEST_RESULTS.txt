@@ -142,3 +142,40 @@ PASS v1.1 convenience regressions rerun: 20-player maximum batch, three output
 
 RC1 owner report: all requested checks passed except cyberface changes; whether the chosen replacement asset existed is unknown. Owner requested removing that feature.
 RC2 source-only follow-up: remove face-write parameter and restrict binary diffs to jersey bits plus CRC; check all face IDs unchanged. UI keeps read-only ID. Regression source updated; build and tests pending (execution environment unavailable). No RC2 signed APK yet.
+
+RC2 combined preview:
+- No cyberface editing path; the original controlled-player and all other face IDs
+  are checked on every export. Jersey, supported ratings, tendencies and eligible
+  stored-overall values are edited together in a new copy.
+- Ratings block: 42 eight-bit fields beginning at player row +2844 show the
+  (rating - 25)*3 encoding in classic fixtures. Modern modded files sometimes
+  contain non-canonical raw values; unchanged values retain their exact bytes.
+  Expose 18 inferred labels, not the complete unknown block. Independent
+  historical 2K14 player-rating comparisons support three-point, free throw,
+  inside, block, steal and both rebound labels; other labels are supported by
+  characteristic guard/big distributions, not controlled in-game experiments.
+- First six 0–100 tendency values beginning at row +3180 align with historical
+  shot/drive ordering and classic/modern player behavior patterns.
+- Stored overall: paired 7-bit values at +1461/+1482 are equal in all 446 active
+  2014 players and almost all current career rows; the modern source roster may
+  differ. Allow writing both only if equal and in 25–99. Actual game overall may
+  be recalculated. This is not a guaranteed overall boost.
+- Skill points: no reliably identified PC CMG balance field; unchanged and locked.
+- No native game execution performed by developer. All new field labels,
+  runtime behavior and persistence require one combined gameplay verification.
+
+Research references (format inference, no third-party code incorporated):
+https://forums.operationsports.com/forums/forum/basketball/nba-2k-basketball/nba-2k-last-gen/nba-2k-last-gen-rosters/510866-hex-editing-2k13-rosters-research-thread
+https://www.nba2k.org/2013/10/nba-2k14-pc-cheat-engine-table.html
+https://thereal2kinsider.blogspot.com/2013/10/updated-player-ratings-for-nba-2k14s.html
+PASS 10 private career fixtures: combined attribute/tendency/eligible overall
+     and jersey changes in a single clone, no-op exact byte preservation,
+     independent reparse, invalid-range refusals, original face IDs retained,
+     unchanged raw ratings preserved, unchanged selector/team and source CRC.
+PASS 10 combined optional SLAM ZIP cases; CMG matches the independently edited
+     byte array, matching INIs preserve all other entries, conflicts refused.
+PASS original fixture SHA-256 checks, Android version code 14 / 1.2.0-rc.2,
+     existing release certificate and v2/v3 APK signing/zip alignment.
+PASS v1.1 convenience and SLAM batch regression: 20-player limit, three output
+     formats, exact existing engine bytes, matching sidecars, conflict safety and
+     partial failure recovery. Android-provider writes still require device checks.
