@@ -179,3 +179,24 @@ PASS original fixture SHA-256 checks, Android version code 14 / 1.2.0-rc.2,
 PASS v1.1 convenience and SLAM batch regression: 20-player limit, three output
      formats, exact existing engine bytes, matching sidecars, conflict safety and
      partial failure recovery. Android-provider writes still require device checks.
+
+v1.2 RC3 — editor SLAM preservation:
+OWNER PASS on RC2: edited attributes retained and career record advanced to 2–2
+after completed NBA game and autosave; owner noticed missing animations on
+the edited filename. No claim that every individual attribute/tendency or
+stored overall has been independently tested in native gameplay.
+RC3 workflow: reuse persisted creator game folder, find exact career INIs,
+remember explicit or successful automatic SLAM selection, optional vanilla
+toggle, zero-match refusal, partial-match notice, direct matching sidecar
+installation before CMG or ZIP fallback. Unchanged original INIs copied
+byte-for-byte. Existing name collisions refused; all newly created files
+are tracked for rollback and read back. The actual Android provider and
+SLAM runtime are not available for automated on-device verification.
+No binary editing or generation changes. Skill points remain locked.
+PASS 10 private career fixtures: direct hybrid CMG bytes matched RC2-equivalent
+     plain edits and ZIP exports, both matching INI payloads verified, unchanged
+     maps byte-identical, vanilla output carries no INIs, empty direct SLAM
+     refused, original fixtures unchanged (SHA-256), invalid edits refused.
+PASS 20-player convenience/batch and four-sidecar existing-CMG regression.
+PASS Android compilation, versionCode 15 / 1.2.0-rc.3, existing release
+     certificate, v2/v3 signing and alignment. Device folder writes not tested.

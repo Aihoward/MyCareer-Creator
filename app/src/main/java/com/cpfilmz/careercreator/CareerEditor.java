@@ -126,23 +126,39 @@ public final class CareerEditor {
     public static Session open(byte[] data,String filename){return new Session(data,filename);}
     public static final class Output{
         public final String filename,mime,careerName;public final byte[] bytes;
-        Output(String filename,String mime,String careerName,byte[] bytes){this.filename=filename;this.mime=mime;this.careerName=careerName;this.bytes=bytes;}
+        /** Nonempty only for a direct CMG + matching sidecars export. */
+        public final Map<SlamAnimations.Kind,byte[]> animationFiles;
+        Output(String filename,String mime,String careerName,byte[] bytes){this(filename,mime,careerName,bytes,Collections.emptyMap());}
+        Output(String filename,String mime,String careerName,byte[] bytes,Map<SlamAnimations.Kind,byte[]> animationFiles){
+            this.filename=filename;this.mime=mime;this.careerName=careerName;this.bytes=bytes;
+            this.animationFiles=Collections.unmodifiableMap(new LinkedHashMap<>(animationFiles));
+        }
     }
     public static Output export(Session s,String name,int jersey,Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,Map<SlamAnimations.Kind,String> donors)throws IOException{
         return export(s,name,jersey,null,Collections.emptyMap(),maps,donors);
     }
     public static Output export(Session s,String name,int jersey,Integer overall,Map<Field,Integer> fields,Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,Map<SlamAnimations.Kind,String> donors)throws IOException{
+        return export(s,name,jersey,overall,fields,maps,donors,false);
+    }
+    public static Output export(Session s,String name,int jersey,Integer overall,Map<Field,Integer> fields,Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,Map<SlamAnimations.Kind,String> donors,boolean directSlam)throws IOException{
         require(InstallNames.isExportedCareerName(name)&&name.matches("[A-Za-z0-9_-]+\\.CMG"),"Use a simple new name ending in .CMG.");
         require(!name.equalsIgnoreCase(s.filename),"Choose a different name to preserve your original career.");
         byte[] cmg=s.edit(jersey,overall,fields);
+        require(!directSlam||!maps.isEmpty(),"SLAM is enabled, but no matching career INIs were loaded.");
+        require(maps.keySet().containsAll(donors.keySet()),"Animation selection does not match the loaded INIs.");
         if(maps.isEmpty())return new Output(name,"application/octet-stream",name,cmg);
+        Map<SlamAnimations.Kind,byte[]> sidecars=new EnumMap<>(SlamAnimations.Kind.class);
+        for(Map.Entry<SlamAnimations.Kind,SlamAnimations.MapFile> e:maps.entrySet()){
+            SlamAnimations.MapFile map=e.getValue();require(map.kind==e.getKey()&&map.filename.equalsIgnoreCase(s.filename+".ini"),"Mismatched career INI.");
+            require(map.count()>0,"Empty career INI: "+map.kind.directory+".");
+            sidecars.put(e.getKey(),map.editorCopy(name,s.animationKey(map),donors.get(e.getKey())));
+        }
+        if(directSlam)return new Output(name,"application/octet-stream",name,cmg,sidecars);
         ByteArrayOutputStream raw=new ByteArrayOutputStream();
         try(ZipOutputStream zip=new ZipOutputStream(raw)){
             entry(zip,"Saves/"+name,cmg);
-            for(Map.Entry<SlamAnimations.Kind,SlamAnimations.MapFile> e:maps.entrySet()){
-                SlamAnimations.MapFile map=e.getValue();require(map.kind==e.getKey()&&map.filename.equalsIgnoreCase(s.filename+".ini"),"Mismatched career INI.");
-                entry(zip,"SLAM/"+e.getKey().directory+"/rosters/"+name+".ini",map.editorCopy(name,s.animationKey(map),donors.get(e.getKey())));
-            }
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:sidecars.entrySet())
+                entry(zip,"SLAM/"+e.getKey().directory+"/rosters/"+name+".ini",e.getValue());
             entry(zip,"READ_ME.txt",("CAREER EDITOR PREVIEW\nKeep the original save and INIs. Close NBA 2K14 before copying files.\nCopy the CMG from Saves into AppData/Roaming/2K Sports/NBA 2K14/Saves inside your Windows environment.\nCopy any SLAM files into their matching game-folder paths. Do not overwrite other careers.\nWhen first loading the exported copy, use the established one-time in-game Save As and copy matching SLAM INIs to that new name if needed.\nJersey, ratings and tendencies may not immediately reflect in cached menus. The game may recalculate overall. Cyberface IDs are preserved. Skill points are unchanged. Native-game persistence of advanced edits is not yet verified.\n").getBytes(StandardCharsets.UTF_8));
         }
         return new Output(name.substring(0,name.length()-4)+"_SLAM.zip","application/zip",name,raw.toByteArray());

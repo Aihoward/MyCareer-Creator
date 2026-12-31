@@ -144,13 +144,62 @@ public final class DirectInstaller {
             if(at!=bytes.length)throw new IOException("Short write: "+name);
         }
     }
-    public Result exportEdit(Uri destination,CareerEditor.Output output)throws IOException{
+    public static final class CareerMaps{
+        public final Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps;
+        public final String summary;
+        CareerMaps(Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,String summary){
+            this.maps=Collections.unmodifiableMap(new EnumMap<>(maps));this.summary=summary;
+        }
+    }
+    /** Detection is based on exact matching career filenames in the selected game folder. */
+    public CareerMaps findCareerMaps(Uri gameTree,String careerName)throws IOException{
+        if(!InstallNames.isExportedCareerName(careerName))throw new IOException("The selected career filename is not supported for exact-name SLAM detection.");
+        validateGame(gameTree);
+        Node slam=optionalChild(root(gameTree),"SLAM",true);
+        EnumMap<SlamAnimations.Kind,SlamAnimations.MapFile> found=new EnumMap<>(SlamAnimations.Kind.class);
+        StringBuilder summary=new StringBuilder();
+        for(SlamAnimations.Kind kind:SlamAnimations.Kind.values()){
+            if(summary.length()>0)summary.append("\n");
+            summary.append(kind.directory).append(": ");
+            try{
+                Node plugin=slam==null?null:optionalChild(slam,kind.directory,true);
+                Node dir=plugin==null?null:optionalChild(plugin,"rosters",true);
+                Node original=dir==null?null:optionalChild(dir,careerName+".ini",false);
+                if(original==null){summary.append("no matching INI");continue;}
+                SlamAnimations.MapFile map=SlamAnimations.parseCareerIni(readIni(original),careerName,kind);
+                if(map.count()==0){summary.append("matching file is empty");continue;}
+                found.put(kind,map);summary.append("matched ").append(original.name).append(" (").append(map.count()).append(" entries)");
+            }catch(Exception e){summary.append("cannot read match: ").append(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+        }
+        return new CareerMaps(found,summary.toString());
+    }
+    public Result exportEdit(Uri destination,CareerEditor.Output output)throws IOException{return exportEdit(destination,null,output);}
+    /** One transaction: install new exact-name sidecars, then write the edited CMG. */
+    public Result exportEdit(Uri destination,Uri gameTree,CareerEditor.Output output)throws IOException{
         Node dir=root(destination);if(!dir.canCreate())throw new IOException("Choose a writable export folder.");
-        // No automatic renaming: the chosen career and its sidecars must agree.
+        if(optionalChild(dir,output.filename,false)!=null)throw new IOException("File already exists: "+output.filename+". Choose a different new career name.");
+        EnumMap<SlamAnimations.Kind,Node> mods=new EnumMap<>(SlamAnimations.Kind.class);
+        if(!output.animationFiles.isEmpty()){
+            if(!output.filename.equals(output.careerName)||!InstallNames.isExportedCareerName(output.careerName))
+                throw new IOException("Invalid matching animation filename.");
+            validateGame(gameTree);Node game=root(gameTree);
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:output.animationFiles.entrySet()){
+                SlamAnimations.parseCareerIni(e.getValue(),output.careerName,e.getKey());
+                Node mod=modDirectory(game,e.getKey());
+                if(optionalChild(mod,output.careerName+".ini",false)!=null)throw new IOException("An animation INI already exists for "+output.careerName+". Choose another new name.");
+                mods.put(e.getKey(),mod);
+            }
+        }
         List<Uri> created=new ArrayList<>();
+        StringBuilder summary=new StringBuilder();
         try{
+            for(Map.Entry<SlamAnimations.Kind,byte[]> e:output.animationFiles.entrySet()){
+                writeNew(mods.get(e.getKey()),output.careerName+".ini","application/octet-stream",e.getValue(),created);
+                summary.append(e.getKey().directory).append(": installed ").append(output.careerName).append(".ini\n");
+            }
             writeNew(dir,output.filename,output.mime,output.bytes,created);
-            return new Result(output.filename,"New copy written and verified. Your original remains unchanged.");
+            summary.append("New copy written and verified. Your original remains unchanged.");
+            return new Result(output.filename,summary.toString());
         }catch(Exception e){throw rollback(created,output.filename,e);}
     }
     private EnumMap<SlamAnimations.Kind,Node> animationDirs(Uri gameTree,SlamAnimations.MapFile sig,SlamAnimations.MapFile go)throws IOException{

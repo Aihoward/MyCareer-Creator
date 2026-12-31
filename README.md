@@ -2,7 +2,22 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## v1.2 RC2 — Combined editing preview
+## v1.2 RC3 — Optional SLAM preservation in Career Editor
+
+[Download signed v1.2 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.3.apk)
+
+Version code 15, same package and signing certificate. The owner reported that RC2 edited attributes remained intact after a completed game and autosave (record advanced to 2–2); custom animations were absent on the renamed edited save. RC3 resolves the missing-sidecar workflow without changing the binary edit engine.
+
+- Open Career tools → Career Editor and choose your existing CMG. The editor uses the previously selected NBA 2K14 game folder, if Android still grants access.
+- **Use SLAM custom animations** is optional and remembers your choice. On first use, the editor searches for the source career's exact filename plus .ini in SLAM/SigExt/rosters and SLAM/GotoShotExt/rosters. An exact valid match enables and remembers SLAM; vanilla users may switch it off at any time. This detects sidecars, not whether SLAM is actually loaded inside the game.
+- When enabled, the editor lists the matching INIs. Choose or change the game folder if necessary, or manually select the matching career INIs. No automatic substitution with a roster INI or another career's maps. If no files are found, an enabled export is blocked until you select matching files or turn SLAM off. A partial match is explicitly listed and confirmed.
+- Leave SLAM on with the game folder selected to directly install the new filename's matching INIs and export only the new CMG into a writable Android-visible folder. Transfer only that CMG into Windows/Winlator Saves. Without folder access, or if you choose the ZIP option, export the matching ZIP instead. With SLAM off, only a CMG is written.
+- Close NBA 2K14 first. Existing CMGs/INIs are not overwritten, including case-insensitive collisions. The direct transaction preflights the output and INI locations, creates and verifies sidecars before the CMG, and rolls back newly created files on an error if the provider permits it. If assignments are unchanged, the original INI bytes are copied exactly.
+- For a renamed career that already lacks its INIs (including an earlier RC2 export or in-game Save As), use Career tools → Copy SLAM INIs to Save As name to copy from the original matching career's filename to the exact existing new filename; no need to create a new career or replay a game.
+
+RC3 changes only the animation-detection and export workflow. Attributes, jersey, experimental overall, tendencies and player identity preservation are unchanged. Skill points remain locked. New Android folder detection/installation needs a device spot-check; owner-confirmed native attribute persistence is from RC2.
+
+## v1.2 RC2 — Combined editing preview (historical)
 
 [Download signed v1.2 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.2.apk)
 

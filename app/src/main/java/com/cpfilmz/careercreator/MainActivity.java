@@ -77,6 +77,19 @@ public final class MainActivity extends Activity {
         memory=new RememberedInputs(this);buildUI();
         restoreFolders();refreshAll();renderBatch();restoreInputs();
     }
+    @Override protected void onResume(){
+        super.onResume();
+        if(memory==null||busy)return;
+        String saved=getSharedPreferences("install_folders",MODE_PRIVATE).getString("game",null);
+        Uri selected=saved==null?null:Uri.parse(saved);
+        if(!persisted(selected))selected=null;
+        if(!Objects.equals(selected,gameTree)){
+            gameTree=selected;
+            if(sigUri==null){sigMap=null;memory.setAuto(RememberedInputs.SIG,false);sigStatus.setText("Find matching INIs for the selected game folder.");sigStatus.setTextColor(MUTED);}
+            if(gotoUri==null){gotoMap=null;memory.setAuto(RememberedInputs.GOTO,false);gotoStatus.setText("Find matching INIs for the selected game folder.");gotoStatus.setTextColor(MUTED);}
+            refreshFolderControls();refreshSelected();refreshAnimationControls();
+        }
+    }
     @Override protected void onDestroy(){destroyed=true;worker.shutdownNow();super.onDestroy();}
     private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
     private GradientDrawable rounded(int fill,int stroke,int radius){
@@ -121,7 +134,7 @@ public final class MainActivity extends Activity {
         gameMark.setLetterSpacing(.06f);
         gameMark.setPadding(0,0,dp(6),0);
         identity.addView(gameMark,new LinearLayout.LayoutParams(0,-2,1));
-        TextView version=label("v1.2 RC2",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
+        TextView version=label("v1.2 RC3",12,TEXT,true);version.setPadding(dp(10),dp(6),dp(10),dp(6));
         version.setBackground(rounded(0xff54243a,0xff87455b,8));identity.addView(version);
         add(top,identity,5);
         View stripe=new View(this);stripe.setBackgroundColor(ACCENT);
@@ -203,7 +216,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout tools=panel();
         add(tools,label("Career tools",19,TEXT,true),6);
-        Button editorButton=action("Open Career Editor (v1.2 preview)",true);editorButton.setOnClickListener(v->startActivity(new Intent(this,EditorActivity.class)));add(tools,editorButton,8);
+        Button editorButton=action("Open Career Editor (v1.2 preview)",true);editorButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,EditorActivity.class));});add(tools,editorButton,8);
         add(tools,label("Check any career without changing your imported template or creating another save.",13,MUTED,false),8);
         inspectButton=action("Inspect career (.CMG)",false);inspectButton.setOnClickListener(v->openFile(PICK_HEALTH));add(tools,inspectButton,4);
         healthStatus=label("Checks the file structure, checksum, player, team and stored progress.",13,MUTED,false);add(tools,healthStatus,7);
@@ -297,7 +310,7 @@ public final class MainActivity extends Activity {
         guideStep(steps,"11. Remember files and custom names","The app can retain Android document permissions for imported files, including matching animation INIs, and reopen them on launch. If a file moves or permissions are revoked, choose it again. Turn remembering off or forget saved links at any time. Enter a custom filename before generating, or leave blank for the normal surname.");
         guideStep(steps,"12. Batch creation","Select a player and tap Add player to batch; repeat for up to "+CareerBatch.LIMIT+" players. Choose Export queued careers and select a writable shared folder. Vanilla exports individual CMGs. With SLAM, choose paired INI installation into the game folder plus CMGs in the export folder, or individual installer ZIPs. Tap any queued player to reopen the single save. If you forgot SLAM, enable it, import the matching INIs, and tap Add SLAM to existing CMGs to attach them without regenerating. Keep the game closed; files are written without overwriting and each career still needs the one-time Save As setup.");
         guideStep(steps,"13. Inspect a career (optional)","Career tools can check any CMG without changing your template. Select the latest save, then optionally compare an earlier save. Look at the stored progress field and identity differences. A valid checksum or increased progress field does not guarantee the game saved the correct stats or animations.");
-        guideStep(steps,"14. Edit an existing career (preview)","Open Career Editor in Career tools. Choose a CMG, optionally import its matching SLAM career INIs, set a new jersey number, supported attributes, shot tendencies or stored overall (the player's cyberface is preserved), preview and export a new copy. For SLAM, select an existing assignment to copy. Never overwrite your original. Transfer the new CMG into game Saves, and matching INIs to their SLAM paths. Native-game persistence is not yet verified; skill points and unmapped attributes stay locked.");
+        guideStep(steps,"14. Edit an existing career (preview)","Open Career Editor in Career tools. Choose a CMG. Use the optional SLAM toggle; with a remembered game folder the editor looks for exact-name career INIs, and installs new matching names when exporting the new CMG. Turn SLAM off for vanilla. If no matching files are found, import them manually or use the Save As helper to restore the original career's INIs. You can export a matching ZIP instead. Edit jersey, supported attributes, shot tendencies or stored overall (cyberface remains read-only). Never overwrite the original. Transfer only the new CMG into game Saves after direct SLAM install. Skill points and unmapped attributes stay locked.");
         add(steps,label("If anything goes wrong",17,AMBER,true),5);
         add(steps,label("If the app rejects a roster, create a new career with that same roster loaded. If the wrong face appears, check that the game's installed cyberface .iff matches the ID shown here. If export into the container fails, save to Downloads first and copy it from inside the container. This version preserves existing draft and career progress. Same-team and cross-team progression and direct SLAM installation passed QOL2K playtests. Vanilla player conversion passed; extended vanilla progression and other device configurations still need testing. The created MyPlayer may remain on the roster; NBA 2K14 can rewrite stored names, including names shared with other players, and initially show the old portrait. This remains unresolved in this preview; the autosave workaround is still needed. If animation assignments are missing, verify the matching INIs are in the correct SLAM folders before loading.",14,MUTED,false),12);
         scroll.addView(steps);

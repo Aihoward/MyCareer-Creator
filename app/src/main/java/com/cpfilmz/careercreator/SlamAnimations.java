@@ -19,13 +19,17 @@ public final class SlamAnimations {
         public final String filename;
         private final LinkedHashMap<String,String> assignments;
         private final Charset encoding;
-        MapFile(Kind kind,String filename,LinkedHashMap<String,String> entries,Charset encoding){
-            this.kind=kind;this.filename=filename;this.assignments=entries;this.encoding=encoding;
+        private final byte[] sourceBytes;
+        MapFile(Kind kind,String filename,LinkedHashMap<String,String> entries,Charset encoding,byte[] bytes){
+            this.kind=kind;this.filename=filename;this.assignments=entries;this.encoding=encoding;this.sourceBytes=bytes.clone();
         }
         public int count(){return assignments.size();}
         // Editor only offers existing assignments. No invented IDs or unknown field order.
         Map<String,String> entries(){return Collections.unmodifiableMap(assignments);}
         byte[] editorCopy(String name,String target,String donor){
+            require(InstallNames.isExportedCareerName(name),"Invalid edited career name.");
+            // A plain rename carries the original assignments and formatting byte-for-byte.
+            if(donor==null)return sourceBytes.clone();
             LinkedHashMap<String,String> copy=new LinkedHashMap<>(assignments);
             if(donor!=null){
                 require(target!=null&&copy.containsKey(target)&&copy.containsKey(donor),"Select an existing, unambiguous animation assignment.");
@@ -109,7 +113,7 @@ public final class SlamAnimations {
             require(entries.size()<=10000,"Too many animation entries.");
         }
         require(players,"This is not a supported SLAM [Players] INI.");
-        return new MapFile(kind,filename,entries,encoding);
+        return new MapFile(kind,filename,entries,encoding,bytes);
     }
     private static boolean same(CareerEngine.Player a,CareerEngine.Player b){
         return !a.name.isEmpty()&&a.face==b.face&&a.name.trim().equalsIgnoreCase(b.name.trim());

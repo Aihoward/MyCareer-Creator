@@ -45,3 +45,6 @@ RC2 decision after owner RC1 testing: cyberface edits are out of scope. Keep the
 
 
 RC2 combined preview: remove cyberface editing; add an allowlisted experimental ratings/tendency schema, guarded paired stored overall edit, reset/max supported attributes controls, one copy export. Skill points are not exposed until a verified PC save offset/encoding is established. The editor checks exact modified bit boundaries, CRC, reparse, identity, every face ID, and team membership. Native persistence and labels must be checked together on a disposable copied career.
+
+
+RC3: owner-confirmed RC2 attribute persistence and successful native autosave after completing a game. Prior editor exported a new CMG without its SLAM INIs unless manually imported. Added optional remembered SLAM toggle, exact-name detection in the previously selected game folder, direct matching INI + CMG transaction, preserved byte-identical unchanged maps, ZIP fallback, and missing-match warnings/refusal. No new save field or career-generation changes. No further full game needed to validate the new installation flow.

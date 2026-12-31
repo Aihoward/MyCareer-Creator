@@ -59,6 +59,25 @@ public class EditorSmoke{
                 }
             }
             check(count==4,"Unexpected ZIP content");
+            CareerEditor.Output hybrid=CareerEditor.export(s,"Edited.CMG",newJersey,overall,changes,maps,donors,true);
+            check(hybrid.filename.equals("Edited.CMG")&&hybrid.careerName.equals("Edited.CMG")&&Arrays.equals(hybrid.bytes,out),"Hybrid CMG does not match the edited save");
+            check(hybrid.animationFiles.size()==2,"Hybrid must carry both sidecars");
+            for(var entry:hybrid.animationFiles.entrySet()){
+                String pathName="SLAM/"+entry.getKey().directory+"/rosters/Edited.CMG.ini";
+                boolean found=false;
+                try(ZipInputStream z=new ZipInputStream(new ByteArrayInputStream(zip.bytes))){
+                    ZipEntry e;while((e=z.getNextEntry())!=null)if(e.getName().equals(pathName)){
+                        check(Arrays.equals(z.readAllBytes(),entry.getValue()),"ZIP/direct sidecars differ");found=true;
+                    }
+                }
+                check(found,"Matching sidecar path not found");
+            }
+            CareerEditor.Output kept=CareerEditor.export(s,"Edited.CMG",newJersey,overall,changes,maps,Map.of(),true);
+            check(Arrays.equals(kept.animationFiles.get(SlamAnimations.Kind.SIGNATURE),sig.getBytes())&&Arrays.equals(kept.animationFiles.get(SlamAnimations.Kind.GOTO),go.getBytes()),"Unchanged maps must be exact original bytes");
+            CareerEditor.Output vanilla=CareerEditor.export(s,"Edited.CMG",newJersey,overall,changes,Map.of(),Map.of(),false);
+            check(vanilla.animationFiles.isEmpty()&&Arrays.equals(vanilla.bytes,out)&&vanilla.filename.equals("Edited.CMG"),"Vanilla changed the CMG or includes animations");
+            try{CareerEditor.export(s,"Edited.CMG",newJersey,overall,changes,Map.of(),Map.of(),true);throw new AssertionError("Direct SLAM without matching maps allowed");}catch(IllegalArgumentException expected){}
+
             reject(()->s.importAnimation(sig.getBytes(),"Wrong.CMG.ini",SlamAnimations.Kind.SIGNATURE));
             var ambiguous=s.importAnimation(("[Players]\n"+g+"=1\n"+s.face+"=2\n").getBytes(),s.filename+".ini",SlamAnimations.Kind.SIGNATURE);
             check(s.animationKey(ambiguous)==null,"Ambiguous key permitted");
@@ -67,6 +86,6 @@ public class EditorSmoke{
         }
         }
         check(tested>=4&&accepted>=4,"Not enough compatible fixtures");
-        System.out.println("PASS: "+tested+" career fixtures: no-op, combined jersey/attributes/tendencies and guarded overall, preserved cyberface, independent reparse, checksums, source preservation; "+accepted+" matching INI/ZIP cases, conflict and ambiguity refusals.");
+        System.out.println("PASS: "+tested+" career fixtures: no-op, combined jersey/attributes/tendencies and guarded overall, preserved cyberface, independent reparse, checksums, source preservation; "+accepted+" matching INI/ZIP/direct install payload and vanilla cases, conflict and ambiguity refusals.");
     }
 }
