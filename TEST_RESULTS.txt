@@ -139,3 +139,6 @@ Not tested on device: new editor UI, provider writes, native edit persistence
 PASS v1.1 convenience regressions rerun: 20-player maximum batch, three output
      modes, collision safety, source preservation, attach SLAM to both earlier
      CMGs (four INIs), conflict and partial failure handling.
+
+RC1 owner report: all requested checks passed except cyberface changes; whether the chosen replacement asset existed is unknown. Owner requested removing that feature.
+RC2 source-only follow-up: remove face-write parameter and restrict binary diffs to jersey bits plus CRC; check all face IDs unchanged. UI keeps read-only ID. Regression source updated; build and tests pending (execution environment unavailable). No RC2 signed APK yet.

@@ -27,7 +27,7 @@ public final class EditorActivity extends Activity {
     private final EnumMap<SlamAnimations.Kind,List<String>> keys=new EnumMap<>(SlamAnimations.Kind.class);
     private LinearLayout body;
     private TextView status;
-    private EditText face,jersey,name;
+    private EditText jersey,name;
     private CareerEditor.Session session;
     private CareerEditor.Output pending;
     private boolean busy,closed;
@@ -59,11 +59,11 @@ public final class EditorActivity extends Activity {
             label(importPanel,session.player+"  •  "+session.team,20,TEXT,true);
             label(importPanel,session.filename+"\nPlayer slot "+session.slot+"  •  Stored progress "+session.progress,13,MUTED,false);
             LinearLayout edits=panel();label(edits,"Player customization",19,TEXT,true);
-            face=input(edits,"Cyberface ID — png"+session.face+".iff",Integer.toString(session.face),true);
+            label(edits,"Cyberface (read-only): png"+session.face+".iff",14,MUTED,false);
             jersey=input(edits,"Jersey number — "+session.jerseyLabel(),Integer.toString(session.jersey),true);
-            label(edits,"A cyberface ID refers to an asset already installed in your game. Jersey numbers 0–99 are supported; leave special stored codes unchanged. These binary edits have passed offline checks, not gameplay verification.",13,MUTED,false);
+            label(edits,"Your selected player's cyberface is preserved. Jersey numbers 0–99 are supported; leave special stored codes unchanged.",13,MUTED,false);
             LinearLayout animation=panel();label(animation,"SLAM animations (optional)",19,TEXT,true);
-            label(animation,"Import the exact career-specific INIs, not the roster INIs. Choose an existing assignment to copy; all other players retain their entries. Leave the original cyberface if exporting SLAM maps.",13,MUTED,false);
+            label(animation,"Import the exact career-specific INIs, not the roster INIs. Choose an existing assignment to copy; all other players retain their entries. Your selected player's cyberface ID is preserved.",13,MUTED,false);
             mapPanel(animation,SlamAnimations.Kind.SIGNATURE,PICK_SIG,"SigExt");
             mapPanel(animation,SlamAnimations.Kind.GOTO,PICK_GO,"GotoShotExt");
             LinearLayout export=panel();label(export,"Save edited copy",19,TEXT,true);
@@ -76,13 +76,13 @@ public final class EditorActivity extends Activity {
         status=label(body,message,14,TEXT,true);status.setTextIsSelectable(true);
     }
     private void renderPreservingEdits(String message){
-        String f=face.getText().toString(),j=jersey.getText().toString(),n=name.getText().toString();
+        String j=jersey.getText().toString(),n=name.getText().toString();
         EnumMap<SlamAnimations.Kind,String> selected=new EnumMap<>(SlamAnimations.Kind.class);
         for(SlamAnimations.Kind k:choices.keySet()){
             int index=choices.get(k).getSelectedItemPosition();
             if(index>=0&&index<keys.get(k).size())selected.put(k,keys.get(k).get(index));
         }
-        render(message);face.setText(f);jersey.setText(j);name.setText(n);
+        render(message);jersey.setText(j);name.setText(n);
         for(SlamAnimations.Kind k:selected.keySet())if(choices.containsKey(k)){
             int index=keys.get(k).indexOf(selected.get(k));if(index>=0)choices.get(k).setSelection(index);
         }
@@ -138,11 +138,11 @@ public final class EditorActivity extends Activity {
     }
     private void preview(){
         try{
-            final int f=Integer.parseInt(face.getText().toString().trim()),j=Integer.parseInt(jersey.getText().toString().trim());
+            final int j=Integer.parseInt(jersey.getText().toString().trim());
             String raw=name.getText().toString().trim();final String n=raw.toUpperCase(Locale.ROOT).endsWith(".CMG")?raw.substring(0,raw.length()-4)+".CMG":raw+".CMG";
             final EnumMap<SlamAnimations.Kind,SlamAnimations.MapFile> mapCopy=new EnumMap<>(maps);
             final EnumMap<SlamAnimations.Kind,String> donors=new EnumMap<>(SlamAnimations.Kind.class);
-            StringBuilder change=new StringBuilder(session.player+" • "+session.team+"\nCyberface: "+session.face+" → "+f+"\nJersey code: "+session.jersey+" → "+j+"\nNew career: "+n);
+            StringBuilder change=new StringBuilder(session.player+" • "+session.team+"\nCyberface: unchanged ("+session.face+")\nJersey code: "+session.jersey+" → "+j+"\nNew career: "+n);
             for(SlamAnimations.Kind k:mapCopy.keySet()){
                 Spinner picker=choices.get(k);String donor=picker==null?null:keys.get(k).get(picker.getSelectedItemPosition());if(donor!=null)donors.put(k,donor);
                 change.append("\n").append(k.directory).append(donor==null?": unchanged copy":": copy assignment "+donor);
@@ -151,7 +151,7 @@ public final class EditorActivity extends Activity {
             final CareerEditor.Session current=session;
             new AlertDialog.Builder(this).setTitle("Confirm new edited copy").setMessage(change.toString()).setNegativeButton("Cancel",null).setPositiveButton("Export new copy",(d,w)->{
                 busy=true;status.setText("Verifying edited copy…");worker.execute(()->{try{
-                    CareerEditor.Output out=CareerEditor.export(current,n,f,j,mapCopy,donors);
+                    CareerEditor.Output out=CareerEditor.export(current,n,j,mapCopy,donors);
                     runOnUiThread(()->{busy=false;if(!closed){pending=out;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);startActivityForResult(i,PICK_FOLDER);}});
                 }catch(Exception e){runOnUiThread(()->showError(e));}});
             }).show();

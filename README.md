@@ -2,7 +2,11 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## v1.2 RC1 — Career editor preview
+## v1.2 RC2 — source-only follow-up (APK pending)
+
+Owner reported that RC1 tests passed except the cyberface change. RC2 removes cyberface editing from the screen and engine; all player face IDs are preserved and the selected face ID is shown read-only. Jersey editing and optional SLAM assignment editing remain. The RC2 regression suite has been updated but not run: the build environment was unavailable, so no RC2 APK has been built, signed or published. The RC1 APK below remains unchanged; do not use its cyberface-edit option.
+
+## v1.2 RC1 — Career editor preview (historical)
 
 [Download signed v1.2 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v1.2/downloads/MyCareer_Creator_v1.2.0-rc.1.apk)
 

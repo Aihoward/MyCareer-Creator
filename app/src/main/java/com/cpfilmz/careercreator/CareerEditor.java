@@ -54,16 +54,15 @@ public final class CareerEditor {
             require(actual!=null&&actual.equalsIgnoreCase(filename+".ini"),"Select the matching "+filename+".ini from SLAM/"+kind.directory+"/rosters.");
             return SlamAnimations.parseCareerIni(bytes,filename,kind);
         }
-        public byte[] edit(int newFace,int newJersey){
-            require(newFace>=0&&newFace<=65535,"Cyberface ID must be 0–65535.");
+        public byte[] edit(int newJersey){
             require(newJersey==jersey||newJersey>=0&&newJersey<=99,"Jersey number must be 0–99 (or leave its existing code unchanged).");
             byte[] out=source.clone();
-            write(out,row+FACE,16,newFace);write(out,row+JERSEY,7,newJersey);
+            write(out,row+JERSEY,7,newJersey);
             long crc=CareerEngine.crc32(out);for(int i=0;i<4;i++)out[i]=(byte)(crc>>>(24-i*8));
             for(int i=4;i<out.length;i++){
                 int diff=(source[i]^out[i])&255;if(diff==0)continue;
                 for(int j=0;j<8;j++)if((diff&(128>>>j))!=0){
-                    int pos=i*8+j-row;require(pos>=FACE&&pos<FACE+16||pos>=JERSEY&&pos<JERSEY+7,"Unexpected change outside editor fields.");
+                    int pos=i*8+j-row;require(pos>=JERSEY&&pos<JERSEY+7,"Unexpected change outside editor fields.");
                 }
             }
             CareerEngine.Save check=CareerEngine.parse(out,true);
@@ -71,7 +70,7 @@ public final class CareerEditor {
             require(check.players.size()==parsed.players.size()&&check.teams.size()==parsed.teams.size(),"Roster changed; refusing export.");
             for(int i=0;i<check.players.size();i++){
                 CareerEngine.Player before=parsed.players.get(i),after=check.players.get(i);
-                require(before.name.equals(after.name)&&after.face==(slot==i?newFace:before.face),"Unexpected player change.");
+                require(before.name.equals(after.name)&&after.face==before.face,"Unexpected player change.");
             }
             for(int i=0;i<check.teams.size();i++)require(parsed.teams.get(i).members.equals(check.teams.get(i).members),"Team membership changed.");
             require(read(out,row+JERSEY,7)==newJersey,"Jersey write verification failed.");
@@ -83,11 +82,10 @@ public final class CareerEditor {
         public final String filename,mime,careerName;public final byte[] bytes;
         Output(String filename,String mime,String careerName,byte[] bytes){this.filename=filename;this.mime=mime;this.careerName=careerName;this.bytes=bytes;}
     }
-    public static Output export(Session s,String name,int face,int jersey,Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,Map<SlamAnimations.Kind,String> donors)throws IOException{
+    public static Output export(Session s,String name,int jersey,Map<SlamAnimations.Kind,SlamAnimations.MapFile> maps,Map<SlamAnimations.Kind,String> donors)throws IOException{
         require(InstallNames.isExportedCareerName(name)&&name.matches("[A-Za-z0-9_-]+\\.CMG"),"Use a simple new name ending in .CMG.");
         require(!name.equalsIgnoreCase(s.filename),"Choose a different name to preserve your original career.");
-        require(face==s.face||maps.isEmpty(),"Changing the cyberface can change SLAM key matching. Remove the animation maps or keep the original face.");
-        byte[] cmg=s.edit(face,jersey);
+        byte[] cmg=s.edit(jersey);
         if(maps.isEmpty())return new Output(name,"application/octet-stream",name,cmg);
         ByteArrayOutputStream raw=new ByteArrayOutputStream();
         try(ZipOutputStream zip=new ZipOutputStream(raw)){
@@ -96,7 +94,7 @@ public final class CareerEditor {
                 SlamAnimations.MapFile map=e.getValue();require(map.kind==e.getKey()&&map.filename.equalsIgnoreCase(s.filename+".ini"),"Mismatched career INI.");
                 entry(zip,"SLAM/"+e.getKey().directory+"/rosters/"+name+".ini",map.editorCopy(name,s.animationKey(map),donors.get(e.getKey())));
             }
-            entry(zip,"READ_ME.txt",("CAREER EDITOR PREVIEW\nKeep the original save and INIs. Close NBA 2K14 before copying files.\nCopy the CMG from Saves into AppData/Roaming/2K Sports/NBA 2K14/Saves inside your Windows environment.\nCopy any SLAM files into their matching game-folder paths. Do not overwrite other careers.\nWhen first loading the exported copy, use the established one-time in-game Save As and copy matching SLAM INIs to that new name if needed.\nJersey/cyberface changes may not immediately reflect in cached menus. Native-game persistence of edits is not yet verified.\n").getBytes(StandardCharsets.UTF_8));
+            entry(zip,"READ_ME.txt",("CAREER EDITOR PREVIEW\nKeep the original save and INIs. Close NBA 2K14 before copying files.\nCopy the CMG from Saves into AppData/Roaming/2K Sports/NBA 2K14/Saves inside your Windows environment.\nCopy any SLAM files into their matching game-folder paths. Do not overwrite other careers.\nWhen first loading the exported copy, use the established one-time in-game Save As and copy matching SLAM INIs to that new name if needed.\nJersey changes may not immediately reflect in cached menus. Cyberface IDs are preserved. Native-game persistence of edits is not yet verified.\n").getBytes(StandardCharsets.UTF_8));
         }
         return new Output(name.substring(0,name.length()-4)+"_SLAM.zip","application/zip",name,raw.toByteArray());
     }
