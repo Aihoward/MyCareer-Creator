@@ -31,8 +31,12 @@ final class PreviewFaceMatcher {
         FacePack.Asset sd=null;for(FacePack.Asset a:files)if(a.sd()){if(sd!=null)return null;sd=a;}
         return sd;
     }
-    static Map<String,Link> infer(FacePack.Catalog catalog,Map<String,Set<Integer>> rosterIds,Map<Integer,Set<String>> rosterNames){
-        Map<String,Group> groups=new HashMap<>();
+    static final class PreviewImage {
+        final String group,name,key,path;
+        PreviewImage(String g,String n,String p){group=g;name=n;key=FaceSync.key(n);path=p;}
+    }
+    static List<PreviewImage> previews(FacePack.Catalog catalog){
+        List<PreviewImage> result=new ArrayList<>();
         // Only an actual image inside a player-named preview folder counts.
         for(FacePack.InventoryEntry e:catalog.inventory){
             if(e.size<=0||!lower(e.path).matches(".*\\.(png|jpg|jpeg|webp)$"))continue;
@@ -41,11 +45,17 @@ final class PreviewFaceMatcher {
                 if(!parts[i].equalsIgnoreCase("Previews")||i==0||i+2!=parts.length-1)continue;
                 String raw=parts[i+1];if(!FacePack.validName(raw))continue;
                 String name=FaceSync.key(raw),image=FaceSync.key(parts[i+2].replaceFirst("(?i)\\.[^.]+$","").replace('_',' '));
-                // Pack images use the name as the filename prefix; unrelated screenshots do not count.
                 if(!image.equals(name)&&!image.startsWith(name+" "))continue;
                 String root=String.join("/",Arrays.copyOfRange(parts,0,i));
-                groups.computeIfAbsent(root,Group::new).names.add(name);
+                result.add(new PreviewImage(root,raw,e.path));
             }
+        }
+        return result;
+    }
+    static Map<String,Link> infer(FacePack.Catalog catalog,Map<String,Set<Integer>> rosterIds,Map<Integer,Set<String>> rosterNames){
+        Map<String,Group> groups=new HashMap<>();
+        for(PreviewImage preview:previews(catalog)){
+            groups.computeIfAbsent(preview.group,Group::new).names.add(preview.key);
         }
         if(groups.isEmpty())return Collections.emptyMap();
         Map<String,Integer> nameOccurrences=new HashMap<>();
@@ -91,14 +101,33 @@ final class PreviewFaceMatcher {
             for(Group g:family){
                 for(Map.Entry<String,Integer> e:g.direct.entrySet())add(result,g,e.getKey(),e.getValue(),0,sourceGroups,
                     "Named preview + identical ID in a complete folder ("+g.direct.size()+" same-ID/name anchors). Inferred; review before installation.");
-                if(!strong)continue;
-                int local=winner.groups.getOrDefault(g.path,Collections.emptySet()).size();
-                if(best-local<6||winner.groups.size()-(local>0?1:0)<3)continue;
-                for(Map.Entry<String,Integer> e:g.remaining.entrySet()){
-                    int id=e.getValue()-offset;
-                    if(!g.leftover.contains(id))continue;
-                    add(result,g,e.getKey(),id,offset,sourceGroups,
-                        "Named preview + ID shift "+(offset>0?"+":"")+offset+" supported by "+best+" player names across "+winner.groups.size()+" complete folders ("+g.direct.size()+" local same-ID anchors). Inferred; review before installation.");
+                if(strong){
+                    int local=winner.groups.getOrDefault(g.path,Collections.emptySet()).size();
+                    if(best-local>=6&&winner.groups.size()-(local>0?1:0)>=3){
+                        for(Map.Entry<String,Integer> e:g.remaining.entrySet()){
+                            int id=e.getValue()-offset;
+                            if(!g.leftover.contains(id))continue;
+                            add(result,g,e.getKey(),id,offset,sourceGroups,
+                                "Named preview + ID shift "+(offset>0?"+":"")+offset+" supported by "+best+" player names across "+winner.groups.size()+" complete folders ("+g.direct.size()+" local same-ID anchors). Inferred; review before installation.");
+                        }
+                    }
+                }
+                // One-to-one elimination only: a large complete group with every other name
+                // and ID linked, no reused IDs, and exactly one remaining pair. Never order-match
+                // multiple unknown IDs or assume an anonymous face belongs to a roster player.
+                Set<String> missingNames=new HashSet<>(g.names);Set<Integer> unusedIds=new HashSet<>(g.files.keySet());
+                int mapped=0;boolean duplicate=false;
+                for(String n:g.names){
+                    Link l=result.get(n);
+                    if(l==null||!g.files.getOrDefault(l.asset.id,Collections.emptyList()).contains(l.asset))continue;
+                    if(!unusedIds.remove(l.asset.id))duplicate=true;
+                    missingNames.remove(n);mapped++;
+                }
+                if(!duplicate&&mapped>=5&&missingNames.size()==1&&unusedIds.size()==1){
+                    String name=missingNames.iterator().next();int id=unusedIds.iterator().next();
+                    Set<String> claimed=catalog.idNames.getOrDefault(id,Collections.emptySet());
+                    if(nameOccurrences.getOrDefault(name,0)==1&&(claimed.isEmpty()||claimed.equals(Collections.singleton(name)))&&!result.containsKey(name))
+                        add(result,g,name,id,0,sourceGroups,"Named preview + one remaining file in a complete folder; "+mapped+" other named IDs linked. Inferred by elimination; review before installation.");
                 }
             }
         }

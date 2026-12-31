@@ -48,7 +48,9 @@ public final class FaceSyncActivity extends ToolkitActivity {
             AutoFaceSync.Plan p=plan();List<AutoFaceSync.Match> selected=p.selected(sameIds,previewMatches);
             LinearLayout report=panel();label(report,"2. Review matches",19,true);label(report,all?"Scope: all named roster slots":"Scope: active NBA players only",14,true);label(report,p.summary(),16,true);label(report,scan.catalog.summary(),14,false);
             label(report,scan.available<0?"Free space unavailable from Android. Check your storage before installing.":String.format(Locale.ROOT,"Free storage: %.2f GiB (512 MiB reserve)",scan.available/1073741824.0),14,false);
-            button(report,"Export scan report (.txt)",true,()->exportReport());
+            button(report,"Browse pack player IDs",true,()->browsePack());
+            label(report,"Search the complete pack by player name or source/target ID. Unidentified IDs stay visible. Select a supported match to install only that face.",13,false);
+            button(report,"Export scan report (.txt)",false,()->exportReport());
             label(report,"Read-only report: filenames, IDs, skipped files, missing players and ZIP directory check. Save it in Downloads to share for troubleshooting.",13,false);
             boolean incomplete=scan.central!=null&&scan.central.differences(scan.catalog)>0;
             if(incomplete)label(report,"ZIP directory and scanned files differ. Export the report; installation is blocked for this scan.",14,true);
@@ -117,6 +119,40 @@ public final class FaceSyncActivity extends ToolkitActivity {
         for(FaceSync.Player player:p.unresolved)s.append(player.name).append(" — ").append(rosterTeam(player)).append(" • png").append(player.face).append(".iff\n");
         new AlertDialog.Builder(this).setTitle("Unresolved missing faces").setMessage(s.toString()).setPositiveButton("Close",null).show();
     }
+    private void browsePack(){
+        if(scan==null||target==null){status.setText("Scan a face pack first.");return;}
+        DirectInstaller.FaceScan snapshot=scan;
+        work("Indexing pack names and source IDs — no ZIP rescan…",()->{
+            AutoFaceSync.Plan p=AutoFaceSync.plan(target,snapshot.catalog,snapshot.installed,all,manual);
+            return FacePackIndex.build(snapshot.catalog,target,snapshot.installed,p,all);
+        },index->showPackIndex(index,snapshot));
+    }
+    private void showPackIndex(FacePackIndex.Result index,DirectInstaller.FaceScan snapshot){
+        LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        TextView summary=new TextView(this);summary.setText(index.summary());content.addView(summary);
+        EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Player name or face ID");content.addView(search);
+        TextView count=new TextView(this);count.setPadding(0,dp(6),0,dp(6));content.addView(count);
+        ListView list=new ListView(this);content.addView(list,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(320)));
+        List<FacePackIndex.Row> filtered=new ArrayList<>();ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);
+        Runnable refresh=()->{
+            String query=FaceSync.key(search.getText().toString()),num=FacePackIndex.numberQuery(search.getText().toString());
+            filtered.clear();adapter.setNotifyOnChange(false);adapter.clear();
+            for(FacePackIndex.Row r:index.rows)if(r.matches(query,num)){filtered.add(r);adapter.add(r.title());}
+            adapter.notifyDataSetChanged();count.setText(filtered.isEmpty()?"No named/ID match in the indexed pack. Anonymous files may still exist.":filtered.size()+" pack index results • tap for IDs and evidence");
+        };
+        refresh.run();search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}public void afterTextChanged(Editable e){}});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Browse pack player IDs").setView(content).setNegativeButton("Close",null).create();
+        list.setOnItemClickListener((a,v,pos,id)->{
+            FacePackIndex.Row row=filtered.get(pos);
+            AlertDialog.Builder detail=new AlertDialog.Builder(this).setTitle(row.nameLabel).setMessage(row.detail(snapshot.installed,all)).setNegativeButton("Back to search",null);
+            if(scan==snapshot&&row.installable.size()==1&&(snapshot.central==null||snapshot.central.differences(snapshot.catalog)<=0)){
+                AutoFaceSync.Match m=row.installable.get(0);
+                detail.setPositiveButton("Install this face",(d,w)->{dialog.dismiss();confirm(Collections.singletonList(m));});
+            }
+            detail.show();
+        });
+        dialog.show();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+    }
     private String rosterTeam(FaceSync.Player p){return p.team.isEmpty()?"No current NBA team":p.team;}
     private void lookupPlayer(){
         if(target==null){status.setText("Choose a roster first.");return;}
@@ -146,7 +182,10 @@ public final class FaceSyncActivity extends ToolkitActivity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Find player by name").setView(content).setNegativeButton("Close",null).create();
         list.setOnItemClickListener((a,v,pos,id)->{
             FacePlayerLookup.Row row=filtered.get(pos);
-            new AlertDialog.Builder(this).setTitle(row.player.name).setMessage(row.details()).setPositiveButton("Back to search",null).show();
+            AlertDialog.Builder detail=new AlertDialog.Builder(this).setTitle(row.player.name).setMessage(row.details()).setNegativeButton("Back to search",null);
+            if(scan!=null&&row.match!=null&&row.match.kind!=AutoFaceSync.Kind.ID_ONLY&&(scan.central==null||scan.central.differences(scan.catalog)<=0))
+                detail.setPositiveButton("Install this face",(d,w)->{dialog.dismiss();confirm(Collections.singletonList(row.match));});
+            detail.show();
         });
         dialog.show();dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
@@ -199,7 +238,11 @@ public final class FaceSyncActivity extends ToolkitActivity {
         DirectInstaller.FaceScan source=scan;if(source==null)return;
         try{FaceSync.requireSpace(AutoFaceSync.bytes(selected),source.available);}catch(Exception e){status.setText(e.getMessage());return;}
         int ids=0,pv=0;for(AutoFaceSync.Match m:selected){if(m.kind==AutoFaceSync.Kind.ID_ONLY)ids++;if(m.kind==AutoFaceSync.Kind.PREVIEW_PATTERN)pv++;}
-        new AlertDialog.Builder(this).setTitle("Install missing cyberfaces?").setMessage(selected.size()+" faces, "+String.format(Locale.ROOT,"%.1f MiB",AutoFaceSync.bytes(selected)/1048576.0)+". "+(ids>0?ids+" based on matching numeric IDs, not verified names. ":"")+(pv>0?pv+" inferred from named previews and ID patterns (not visually verified). Confirm only if you accept these matches. ":"")+"Close NBA 2K14 first. "+(source.available<0?"Free space could not be checked. ":"")+"No existing files will be overwritten.").setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->work("Copying selected faces. Keep the app open…",()->installer().installFaces(source,selected,this::progress),result->{lastInstallLog=result;invalidateScan();render(result.split("\n",2)[0]+" Check any player by name above.");})).show();
+        new AlertDialog.Builder(this).setTitle("Install missing cyberfaces?").setMessage(selected.size()+" faces, "+String.format(Locale.ROOT,"%.1f MiB",AutoFaceSync.bytes(selected)/1048576.0)+". "+(ids>0?ids+" based on matching numeric IDs, not verified names. ":"")+(pv>0?pv+" inferred from named previews and ID patterns (not visually verified). Confirm only if you accept these matches. ":"")+"Close NBA 2K14 first. "+(source.available<0?"Free space could not be checked. ":"")+"No existing files will be overwritten.").setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->work("Copying selected faces. Keep the app open…",()->{
+            DirectInstaller direct=installer();String report=direct.installFaces(source,selected,this::progress);
+            DirectInstaller.FaceScan refreshed=null;try{refreshed=direct.refreshFaces(source);}catch(IOException ignored){}
+            return new AbstractMap.SimpleImmutableEntry<>(report,refreshed);
+        },result->{lastInstallLog=result.getKey();invalidateScan();scan=result.getValue();render(lastInstallLog.split("\n",2)[0]+" Check any player by name above.");})).show();
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();if(code==5){saveReport(u);return;}invalidateScan();

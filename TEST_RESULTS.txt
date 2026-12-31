@@ -1,3 +1,10 @@
+v2.0.0-rc.6 / version code 21 (2026-12-31)
+===================================================
+PASS: FacePackIndexSmoke — all source IDs, platform/quality variants, explicit/inferred names versus anonymous/conflicting IDs, exact numeric source/target lookup, single-player conversion selection, no overwrite, unlinked previews and unusable file inventory. One-remaining-pair inference requires complete group with at least five mapped names and refuses multiple unknown pairs.
+PASS: private RC3 report replay — 483 unique source IDs, 458 linked to one name, 25 unidentified/conflicting, 25 names without unique ID; 13 prior inferred missing conversions unchanged. Ryan Nembhard absent from identified names, Andrew Nembhard linked separately.
+PASS: all existing FaceReport, FacePack, PreviewFace, FacePlayerLookup and Toolkit regression tests; private fixture hashes unchanged. APK built and signed with original release identity.
+NOT TESTED: Android pack index UI, actual one-player installation and refresh on Odin, visual correctness of additional inferred identities. Filename-only evidence and anonymous IDs remain limited.
+
 v2.0.0-rc.5 / version code 20 (2026-12-31)
 ===================================================
 PASS: FacePlayerLookupSmoke — active-only installation scope, all-name search (including filtered slots), accent-insensitive name matching rather than team search, actual roster team versus pack path, file presence and invalid/shared ID guards.

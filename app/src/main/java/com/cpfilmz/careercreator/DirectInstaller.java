@@ -129,6 +129,11 @@ public final class DirectInstaller {
     public Set<Integer> inspectFaceIds(Uri gameTree)throws IOException{
         validateGame(gameTree);return installedFaces(root(gameTree));
     }
+    /** Retain the catalog and checked source digests while refreshing target filenames. */
+    public FaceScan refreshFaces(FaceScan snapshot)throws IOException{
+        Set<Integer> ids=inspectFaceIds(snapshot.gameTree);
+        return new FaceScan(snapshot.catalog,availableBytes(snapshot.gameTree),ids,snapshot.source,snapshot.gameTree,snapshot.zip,snapshot.central);
+    }
     /** Best effort only: many SAF providers do not expose a reliable free-space value. */
     private long availableBytes(Uri tree){
         try{

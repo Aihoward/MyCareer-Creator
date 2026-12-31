@@ -15,7 +15,7 @@ public final class FaceScanReport {
     private static String hex(byte[] data){if(data==null)return "";StringBuilder b=new StringBuilder();for(byte n:data)b.append(String.format(Locale.ROOT,"%02x",n&255));return b.toString();}
     private static String key(FaceSync.Player p){return FaceSync.key(p.name)+"|"+p.face;}
     public static void write(Writer w,String rosterName,String packName,boolean zip,FacePack.Catalog c,ZipDirectoryProbe.Result central,List<FaceSync.Player> players,Set<Integer> installed,AutoFaceSync.Plan plan,boolean all,boolean sameIds,boolean preview,long available)throws IOException{
-        line(w,"MYCAREER CREATOR v2.0 RC5 — FACESCAN DIAGNOSTIC REPORT");
+        line(w,"MYCAREER CREATOR v2.0 RC6 — FACESCAN DIAGNOSTIC REPORT");
         line(w,"Read-only scan report. No face, roster or save content is included.");
         line(w,"roster",FacePack.basename(rosterName.replace('\\','/')));line(w,"pack",FacePack.basename(packName.replace('\\','/')));
         line(w,"source_type",zip?"ZIP":"FOLDER");line(w,"source_archive_bytes",central==null?"unknown":number(central.bytes));line(w,"include_other_players",all);line(w,"same_id_selection_enabled",sameIds);line(w,"inferred_selection_enabled",preview);line(w,"available_game_storage_bytes",number(available));
@@ -39,6 +39,12 @@ public final class FaceScanReport {
         for(FaceSync.Player p:players){String k=key(p);AutoFaceSync.Match m=matches.get(k);AutoFaceSync.Suggestion suggestion=plan.suggestions.get(p.face);
             String status=FaceSync.key(p.name).isEmpty()?"EMPTY_NAME":!all&&!p.active?"OUTSIDE_SCOPE":!handled.add(k)?"DUPLICATE_ROSTER_ROW":installed.contains(p.face)?"INSTALLED_FILENAME":!FaceSync.validId(p.face)?"SKIPPED_INVALID_ID":m!=null?m.kind.toString():eligible.contains(k)?"UNRESOLVED":"SKIPPED_AMBIGUOUS_TARGET";
             line(w,p.name,p.team,p.active,p.face,status,sourceCount.getOrDefault(p.face,0),m==null?"":m.source.path,m==null?"":m.evidence(),suggestion==null?"":suggestion.source.path,suggestion==null?"":suggestion.explanation());
+        }
+        FacePackIndex.Result index=FacePackIndex.build(c,players,installed,plan,all);
+        line(w,"");line(w,"[PACK_PLAYER_INDEX]");line(w,"source_id","names","status","usable_files","target_names_and_ids");
+        for(FacePackIndex.Row r:index.rows){
+            List<String> targetIds=new ArrayList<>();for(FaceSync.Player player:r.targets)targetIds.add(player.name+"="+player.face);
+            line(w,number(r.id),r.nameLabel,r.status,r.usable,String.join(" / ",targetIds));
         }
         line(w,"");line(w,"[INSTALLED_FACE_IDS]");for(int id:new TreeSet<>(installed))line(w,id);
         line(w,"");line(w,"[EMBEDDED_MAP_CLAIMS]");line(w,"id","normalized_name");for(int id:new TreeSet<>(c.idNames.keySet()))for(String name:new TreeSet<>(c.idNames.get(id)))line(w,id,name);

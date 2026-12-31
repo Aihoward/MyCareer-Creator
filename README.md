@@ -2,6 +2,16 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.0 RC6 — Search the entire pack by player name or cyberface ID
+
+[Download signed v2.0 RC6 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.6.apk)
+
+Version code 21, original package and signing certificate. Select the roster, source ZIP/folder and game folder and scan once. **Browse pack player IDs** lists all numeric source IDs (grouping SD/HD/platform variants), unnumbered entries, and any player-named previews that could not be linked to a unique source ID. Search by name, exact source ID or exact target ID. The index distinguishes explicit filename/map names, inferred preview and ID-pattern links, conflicts, unidentified IDs and unusable files. The additional one-to-one elimination rule can infer a name only in a complete folder with at least five other linked names/IDs and exactly one unmatched name and file; it never pairs multiple unknowns by order. Inferred links require review and are not visual verification.
+
+Tap a named match to see its target roster name, team, destination ID, source variants, and installed-file status. **Install this face** copies an eligible missing match using its target ID after confirmation; also available from Find player by name after a scan. Unidentified, conflicting and same-number-only entries cannot be installed directly from the new index. Existing batch and manual review workflows remain available. After installation the catalog is retained and target filenames refreshed where possible, so additional search does not require rereading the ZIP during the same session. Reports include a pack player index section.
+
+Private owner-supplied ARD2K inventory replay: 483 unique IDs, 458 linked to a single name by explicit or inferred evidence, 25 unidentified/conflicting IDs, 25 named previews without a unique ID. All 13 previous inferred missing conversions remain identical. Ryan Nembhard has no identified name or matching source ID; Andrew Nembhard is indexed separately. Actual unknown IFF files may contain unidentifiable players, so the app does not claim to recognize them visually. No game data distributed. Existing career, SLAM and backup features are unchanged.
+
 ## v2.0 RC5 — Player-name lookup and active NBA filter
 
 [Download signed v2.0 RC5 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.5.apk)
