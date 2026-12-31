@@ -1,3 +1,23 @@
+v2.2.0-rc.2 / version code 28 (2026-12-31)
+OWNER RC1: deep scan completed and Ryan Nembhard returned no usable match
+in the available pack; no erroneous assignment reported.
+PASS FaceLibrarySmoke: independent pack IDs and identical paths with distinct
+payloads; cross-pack exact-byte name inheritance; checksum duplicate totals;
+conflicting claims block automatic matches; community review gate survives
+cross-pack reconciliation; installed search coverage and no existing-face writes;
+unknown player remains unresolved. Synthetic payloads only.
+PASS all previous toolkit/CMG backup/ROS/ZIP/report/lookup/preview/IFF/history/
+identity/cache regressions; private fixtures unchanged by SHA-256.
+PASS signed APK build, Android code 28 / 2.2.0-rc.2, original certificate,
+v2/v3 signing verification and alignment.
+APK SHA-256: 1f5ec7c408aed06f5cb49a221ffb0a3aaf6d00c1fdf583ad6c406a29751e1011
+LIMITATIONS: Android document provider/multiple selections UI not executed
+on device by developer. Scan library up to five selected packs and 80,000
+combined entries; install from one active pack, no automated deletion.
+Exact-byte detection is not visual recognition or a guarantee of game
+compatibility. Career binary engine, editor fields and SLAM unmodified.
+Stable promotion pending final owner smoke test (no gameplay).
+
 v2.2.0-rc.1 / version code 27 (2026-12-31)
 PASS FaceNameEvidenceSmoke: normalized exact full names, explicit local
 preview ID evidence (unrelated same IDs excluded), duplicate bytes, remembered

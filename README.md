@@ -2,6 +2,19 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.2 RC2 — Final stabilization candidate
+
+[Download signed v2.2 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.0-rc.2.apk)
+
+Version code 28; stable v2.1.0 remains on main until the final device check. The owner confirmed RC1 found no usable match for Ryan Nembhard in the available pack. No claim that an unidentified file is definitely absent.
+
+- **Scan settings:** Deep file scan is always visible and remembered; every ZIP is checksum-indexed regardless of the folder setting. Folder scans read original files, not extracted copies. Exact saved ZIP directory validation is still required to reuse an index.
+- **Multiple packs:** Choose the first ZIP or extracted folder, then use **Add another ZIP pack** or **Add another extracted folder** for up to five sources. The first Choose buttons replace the current list; **Manage / switch packs** selects an individual review source or removes a list entry without deleting files. The app remembers source permissions where Android grants persistent access. Tap **Scan roster + all packs**, then **Search all indexed packs**. Each pack is indexed independently, so identical numeric IDs/path names from different packs do not mix. Review and install from one active pack at a time using the existing protected single/batch workflow. Scan failures are reported individually and coverage is labeled incomplete. Combined inventory is bounded to 80,000 entries.
+- **Duplicate detection and identity memory:** exact SHA-256 copies across sources inherit explicit name claims; conflicting claims for the same bytes block automatic identification, and community identities still require review. Identical extra copies and their size are reported, but no pack or installed files are deleted. The app does not infer identity from duplicate numeric IDs. Formerly confirmed names remain in app data; optional text-only identity import/export is unchanged.
+- **Coverage reports:** Export all-pack coverage for per-player results across the scanned sources; the detailed active-pack report and unresolved list remain separate. Unidentified, same-ID, inferred, community and explicitly named/remembered matches are distinguishable in the source details. No report contains face or roster bytes.
+
+The signing certificate, package, career generator/editor, 3D inspector, undo, optional SLAM and native save handling remain unchanged. All desktop tests passed; check the Android source picker, multi-pack scan/search, and switching a review source on device before promoting 2.2. No career gameplay test required. RAR/7z/nested archives still need extraction or repacking, unlabelled new IFFs still require identification, and face/body/tattoo compatibility is not automatically repaired.
+
 ## v2.2 RC1 — Roster-to-pack name reconciliation
 
 [Download signed v2.2 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.0-rc.1.apk)
