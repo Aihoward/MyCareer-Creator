@@ -9,6 +9,8 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.*;
 import java.util.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /** One target roster and one face pack. Exact ID-only candidates require explicit approval. */
 public final class FaceSyncActivity extends ToolkitActivity {
@@ -39,6 +41,11 @@ public final class FaceSyncActivity extends ToolkitActivity {
             AutoFaceSync.Plan p=plan();List<AutoFaceSync.Match> selected=p.selected(sameIds);
             LinearLayout report=panel();label(report,"2. Review matches",19,true);label(report,p.summary(),16,true);label(report,scan.catalog.summary(),14,false);
             label(report,scan.available<0?"Free space unavailable from Android. Check your storage before installing.":String.format(Locale.ROOT,"Free storage: %.2f GiB (512 MiB reserve)",scan.available/1073741824.0),14,false);
+            button(report,"Export scan report (.txt)",true,()->exportReport());
+            label(report,"Read-only report: filenames, IDs, skipped files, missing players and ZIP directory check. Save it in Downloads to share for troubleshooting.",13,false);
+            boolean incomplete=scan.central!=null&&scan.central.differences(scan.catalog)>0;
+            if(incomplete)label(report,"ZIP directory and scanned files differ. Export the report; installation is blocked for this scan.",14,true);
+            else if(scan.central!=null&&!scan.central.complete)label(report,"ZIP directory check unavailable. The report includes the reason and all streamed entries.",13,false);
             if(p.idOnly>0){
                 Switch same=new Switch(this);same.setText("Include same-ID candidates ("+p.idOnly+")");same.setTextColor(TEXT);same.setChecked(sameIds);add(report,same,6);
                 label(report,"Only turn this on if the pack uses your roster's numbering. Matching numbers alone do not prove a player's identity.",13,false);
@@ -53,12 +60,34 @@ public final class FaceSyncActivity extends ToolkitActivity {
             if(!p.suggestions.isEmpty())button(report,"Review "+p.suggestions.size()+" possible team/ID-pattern matches",false,()->reviewSuggestions(p));
             if(!p.eligible.isEmpty()&&!scan.catalog.assets.isEmpty())button(report,"Manually match a known face file",false,()->manualMatch(p));
             if(!manual.isEmpty())button(report,"Clear manual matches",false,()->{manual.clear();render("Manual assignments cleared.");});
-            if(!selected.isEmpty()){
+            if(!selected.isEmpty()&&!incomplete){
                 label(report,String.format(Locale.ROOT,"%d selected • %.1f MiB to install",selected.size(),AutoFaceSync.bytes(selected)/1048576.0),14,true);
                 button(report,"Install "+selected.size()+" missing faces",true,()->confirm(selected));
             }else label(report,"No files ready to install. Review candidates or select a known missing player's file.",14,false);
         }
         label(body,"Missing means the expected face filename is absent. Different IDs can only be matched from names/maps or a confirmed manual link; anonymous numbers do not identify people. Existing faces are never replaced. RAR/7z must be extracted or repacked as ZIP.",13,false);
+    }
+    private void exportReport(){
+        if(scan==null)return;
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TITLE,"FaceScan_Report_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.ROOT).format(new Date())+".txt");
+        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try{startActivityForResult(i,5);}catch(Exception e){status.setText("Report picker unavailable: "+e.getMessage());}
+    }
+    private void saveReport(Uri uri){
+        if(scan==null||target==null){status.setText("Scan again before exporting a report.");return;}
+        final DirectInstaller.FaceScan snapshot=scan;final AutoFaceSync.Plan p=plan();
+        final List<FaceSync.Player> roster=new ArrayList<>(target);final String rn=targetName,pn=packName;final boolean isZip=zip,scope=all,ids=sameIds;
+        work("Exporting text report…",()->{
+            String name=display(uri);if(!name.toLowerCase(Locale.ROOT).endsWith(".txt"))throw new IOException("Choose a .txt report filename.");
+            try(OutputStream raw=getContentResolver().openOutputStream(uri,"wt")){
+                if(raw==null)throw new IOException("Cannot open report destination.");
+                try(Writer w=new BufferedWriter(new OutputStreamWriter(raw,StandardCharsets.UTF_8))){
+                    FaceScanReport.write(w,rn,pn,isZip,snapshot.catalog,snapshot.central,roster,snapshot.installed,p,scope,ids,snapshot.available);
+                }
+            }
+            return name;
+        },name->{render("Report saved: "+name+". Upload this TXT for troubleshooting. No game files changed.");status.setText("Report saved: "+name+". Upload this TXT for troubleshooting. No game files changed.");});
     }
     private void review(AutoFaceSync.Plan p){
         StringBuilder s=new StringBuilder();for(AutoFaceSync.Match m:p.matches)s.append(m.player.name).append(" — ").append(m.evidence()).append("\n").append(m.source.path).append(" → ").append(m.filename()).append("\n\n");
@@ -121,7 +150,7 @@ public final class FaceSyncActivity extends ToolkitActivity {
         new AlertDialog.Builder(this).setTitle("Install missing cyberfaces?").setMessage(selected.size()+" faces, "+String.format(Locale.ROOT,"%.1f MiB",AutoFaceSync.bytes(selected)/1048576.0)+". "+(ids>0?ids+" based on matching numeric IDs, not verified names. ":"")+"Close NBA 2K14 first. "+(source.available<0?"Free space could not be checked. ":"")+"No existing files will be overwritten.").setNegativeButton("Cancel",null).setPositiveButton("Install",(d,w)->work("Copying selected faces. Keep the app open…",()->installer().installFaces(source,selected,this::progress),result->{invalidateScan();render(result);})).show();
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
-        super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();invalidateScan();
+        super.onActivityResult(code,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();if(code==5){saveReport(u);return;}invalidateScan();
         if(code==1)loadRoster(u);
         else if(code==2){
             render("Checking ZIP…");work("Checking ZIP filename…",()->{String name=display(u);if(!name.toLowerCase(Locale.ROOT).endsWith(".zip"))throw new IllegalArgumentException("Choose a ZIP file; RAR/7z need extraction or repacking.");return name;},name->{pack=u;zip=true;packName=name;render("ZIP selected.");});

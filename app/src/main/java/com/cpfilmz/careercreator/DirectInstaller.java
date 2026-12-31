@@ -82,10 +82,10 @@ public final class DirectInstaller {
     }
     public static final class FaceScan{
         public final FacePack.Catalog catalog;public final long available;
-        public final Set<Integer> installed;
+        public final Set<Integer> installed;public final ZipDirectoryProbe.Result central;
         private final Map<String,Node> source;private final Uri gameTree,zip;
-        FaceScan(FacePack.Catalog catalog,long available,Set<Integer> installed,Map<String,Node> source,Uri gameTree,Uri zip){
-            this.catalog=catalog;this.available=available;this.installed=Collections.unmodifiableSet(new HashSet<>(installed));this.source=source;this.gameTree=gameTree;this.zip=zip;
+        FaceScan(FacePack.Catalog catalog,long available,Set<Integer> installed,Map<String,Node> source,Uri gameTree,Uri zip,ZipDirectoryProbe.Result central){
+            this.central=central;this.catalog=catalog;this.available=available;this.installed=Collections.unmodifiableSet(new HashSet<>(installed));this.source=source;this.gameTree=gameTree;this.zip=zip;
         }
     }
     /** Scan only the selected extracted pack; never enumerate unrelated storage. */
@@ -96,25 +96,26 @@ public final class DirectInstaller {
             if(Thread.currentThread().isInterrupted())throw new IOException("Scan cancelled.");
             if(++visited[0]>FacePack.MAX_ENTRIES)throw new IOException("Pack exceeds the 40,000-entry scan limit. Select a smaller extracted folder.");
             String name=FacePack.safePath(path+n.name);catalog.register(name);
-            if(n.directory())indexPack(n,name+"/",depth+1,visited,seen,catalog,source,progress);
+            if(n.directory()){catalog.record(name+"/",0,-1,-1,"DIRECTORY");indexPack(n,name+"/",depth+1,visited,seen,catalog,source,progress);}
             else if(FacePack.face(name)){
                 long size=n.size;
                 if(size<0)try(InputStream in=resolver.openInputStream(n.uri)){
                     if(in==null)throw new IOException("Pack file unavailable.");
                     byte[] buf=new byte[65536];int count;size=0;while((count=in.read(buf))!=-1){size+=count;if(size>FaceSync.MAX_FACE_BYTES)break;}
                 }
-                catalog.addAsset(name,size,null);source.put(name,n);
-            }else if(FacePack.nested(name))catalog.nested++;
+                catalog.addAsset(name,size,null);source.put(name,n);catalog.record(name,size,-1,-1,catalog.faceStatus(name,size));
+            }else if(FacePack.nested(name)){catalog.nested++;catalog.record(name,n.size,-1,-1,"NESTED_ARCHIVE_NOT_OPENED");}
             else{
-                int limit=catalog.metaLimit(name);
+                int limit=catalog.metaLimit(name);String status=limit>0?"METADATA_LIMIT":"OTHER_FILE";
                 if(limit>0&&catalog.takeMetadata(name)){
-                    if(n.size>limit){catalog.ignoredMetadata++;continue;}
+                    if(n.size>limit){catalog.ignoredMetadata++;catalog.record(name,n.size,-1,-1,"METADATA_TOO_LARGE");continue;}
                     try(InputStream in=resolver.openInputStream(n.uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
                         if(in==null)throw new IOException("Metadata unavailable.");
                         byte[] buf=new byte[16384];int count;while((count=in.read(buf))!=-1){if(count>limit-out.size())throw new IOException("Metadata exceeds limit.");out.write(buf,0,count);}
-                        catalog.metadata(name,out.toByteArray());
-                    }catch(Exception e){catalog.ignoredMetadata++;}
+                        int before=catalog.maps,ignored=catalog.ignoredMetadata;catalog.metadata(name,out.toByteArray());status=catalog.maps>before?"MAP_PARSED":catalog.ignoredMetadata>ignored?"METADATA_UNREADABLE":"NO_RECOGNIZED_MAP";
+                    }catch(Exception e){catalog.ignoredMetadata++;status="METADATA_UNREADABLE_OR_TOO_LARGE";}
                 }
+                catalog.record(name,n.size,-1,-1,status);
             }
             if(progress!=null&&visited[0]%40==0)progress.report("Scanning folder: "+visited[0]+" entries");
         }
@@ -143,10 +144,23 @@ public final class DirectInstaller {
         validateGame(gameTree);
         if(gameTree.equals(pack))throw new IOException("Choose a separate face pack, not the target game folder.");
         Node game=root(gameTree);if(!game.canCreate())throw new IOException("Game folder is not writable.");
-        Map<String,Node> source=new HashMap<>();FacePack.Catalog catalog;
-        if(zip)catalog=FacePack.scanZip(resolver.openInputStream(pack),progress);
+        Map<String,Node> source=new HashMap<>();FacePack.Catalog catalog;ZipDirectoryProbe.Result central=null;
+        if(zip){
+            catalog=FacePack.scanZip(resolver.openInputStream(pack),progress);
+            if(progress!=null)progress.report("Checking ZIP directory for skipped entries…");
+            long length=-1;
+            try(Cursor c=resolver.query(pack,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))length=c.getLong(0);}catch(Exception ignored){}
+            try{
+                android.os.ParcelFileDescriptor fd=resolver.openFileDescriptor(pack,"r");
+                if(fd==null)throw new IOException("ZIP descriptor unavailable.");
+                try(android.os.ParcelFileDescriptor.AutoCloseInputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)){
+                    central=ZipDirectoryProbe.probe(in.getChannel());
+                    if(!central.complete&&central.bytes<0)central=ZipDirectoryProbe.Result.unavailable(length,central.note);
+                }
+            }catch(Exception e){central=ZipDirectoryProbe.Result.unavailable(length,"Provider does not expose a seekable ZIP descriptor.");}
+        }
         else{catalog=new FacePack.Catalog();indexPack(root(pack),"",0,new int[]{0},new HashSet<>(),catalog,source,progress);}
-        return new FaceScan(catalog,availableBytes(gameTree),installedFaces(game),source,gameTree,zip?pack:null);
+        return new FaceScan(catalog,availableBytes(gameTree),installedFaces(game),source,gameTree,zip?pack:null,central);
     }
     private byte[] hash(InputStream input,long limit)throws Exception{
         try(InputStream in=input){
@@ -186,6 +200,7 @@ public final class DirectInstaller {
     }
     /** Preserve completed verified files; roll back only a failed new item. */
     public String installFaces(FaceScan scan,List<AutoFaceSync.Match> matches,FacePack.Progress progress)throws IOException{
+        if(scan.central!=null&&scan.central.differences(scan.catalog)>0)throw new IOException("ZIP scan and central directory differ. Do not install from this scan.");
         validateGame(scan.gameTree);Node game=root(scan.gameTree);
         FaceSync.requireSpace(AutoFaceSync.bytes(matches),availableBytes(scan.gameTree));
         int[] done={0};long[] bytes={0};StringBuilder log=new StringBuilder();

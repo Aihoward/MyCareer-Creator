@@ -2,6 +2,14 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.0 RC3 — FaceScan read-only diagnostics
+
+[Download signed v2.0 RC3 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.3.apk)
+
+Version code 18, same package/signing identity. Scan the selected roster, game folder and face pack as before, then tap **Export scan report (.txt)**, even if there are zero matches. Save the text report to Downloads. It lists every streamed entry (including metadata, nested archives and ignored files), source IDs and byte sizes, roster player names and target IDs, installed IDs, unresolved/skipped players, and matching evidence. A separate bounded ZIP/ZIP64 central-directory listing checks whether the stream missed files when Android exposes a seekable file descriptor. If a mismatch is detected, installation is blocked. Non-seekable providers still get the streamed inventory with the limitation explicitly reported. No actual game data is included, and exporting does not modify the game, roster or pack. Review the report before sharing it.
+
+This diagnostic does not identify anonymous faces by appearance, invent ID mappings or add RAR/7z extraction. The real ARD2K pack is not available in the build workspace. No changes to career generation, editing, batch, SLAM or backups. No gameplay test is needed.
+
 ## v2.0 RC2 — FaceScan Auto Sync without a second roster
 
 [Download signed v2.0 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.0/downloads/MyCareer_Creator_v2.0.0-rc.2.apk)

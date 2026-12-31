@@ -26,7 +26,15 @@ public final class FacePack {
         public boolean sd(){return SD.matcher(path).find()&&!HD.matcher(path).find();}
         public boolean numericOnly(){return FaceSync.fileId(basename())>=0;}
     }
+    public static final class InventoryEntry {
+        public final String path,status;public final long size,compressed,crc;
+        InventoryEntry(String path,long size,long compressed,long crc,String status){this.path=path;this.size=size;this.compressed=compressed;this.crc=crc;this.status=status;}
+    }
     public static final class Catalog {
+        public final List<InventoryEntry> inventory=new ArrayList<>();
+        public void record(String path,long size,long compressed,long crc,String status){inventory.add(new InventoryEntry(path,size,compressed,crc,status));}
+        public String faceStatus(String path,long size){return size==0?"IFF_EMPTY":size>FaceSync.MAX_FACE_BYTES?"IFF_TOO_LARGE":size<0?"IFF_SIZE_UNKNOWN":sourceId(basename(path))<0?"IFF_USABLE_NO_ID":"IFF_USABLE";}
+
         public final List<Asset> assets=new ArrayList<>();
         /** Explicit pack claims, including names not on the target roster, to prevent ID collisions. */
         final Map<Integer,Set<String>> idNames=new HashMap<>();
@@ -138,7 +146,7 @@ public final class FacePack {
         try(ZipInputStream z=open(raw)){
             ZipEntry entry;while((entry=z.getNextEntry())!=null){
                 budget.entry();String path=safePath(entry.getName());
-                if(entry.isDirectory()){int n;while((n=z.read(buf))!=-1)budget.check(n);z.closeEntry();continue;}
+                if(entry.isDirectory()){int n;long size=0;while((n=z.read(buf))!=-1){budget.check(n);size+=n;}z.closeEntry();catalog.record(path,size,entry.getCompressedSize(),entry.getCrc(),"DIRECTORY");continue;}
                 catalog.register(path);
                 boolean face=face(path);int cap=catalog.metaLimit(path);
                 boolean meta=cap>0&&catalog.takeMetadata(path);
@@ -150,9 +158,12 @@ public final class FacePack {
                     if(out!=null){if(size<=cap)out.write(buf,0,count);else{out=null;catalog.ignoredMetadata++;}}
                 }
                 z.closeEntry();
-                if(face)catalog.addAsset(path,size,size<=FaceSync.MAX_FACE_BYTES?sha.digest():null);
-                else if(out!=null)catalog.metadata(path,out.toByteArray());
-                else if(nested(path))catalog.nested++;
+                String status="OTHER_FILE";
+                if(face){catalog.addAsset(path,size,size<=FaceSync.MAX_FACE_BYTES?sha.digest():null);status=catalog.faceStatus(path,size);}
+                else if(out!=null){int before=catalog.maps,ignored=catalog.ignoredMetadata;catalog.metadata(path,out.toByteArray());status=catalog.maps>before?"MAP_PARSED":catalog.ignoredMetadata>ignored?"METADATA_UNREADABLE":"NO_RECOGNIZED_MAP";}
+                else if(cap>0)status=!meta?"METADATA_LIMIT":"METADATA_TOO_LARGE";
+                else if(nested(path)){catalog.nested++;status="NESTED_ARCHIVE_NOT_OPENED";}
+                catalog.record(path,size,entry.getCompressedSize(),entry.getCrc(),status);
                 if(progress!=null&&budget.count%20==0)progress.report("Scanning ZIP: "+budget.count+" entries • "+String.format(Locale.ROOT,"%.1f GiB read",budget.total/1073741824.0));
             }
         }

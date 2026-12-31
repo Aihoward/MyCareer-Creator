@@ -1,3 +1,10 @@
+v2.0.0-rc.3 / version code 18 (2026-12-31)
+===================================================
+PASS: FaceReportSmoke — zero-match report includes all streamed ZIP entries and statuses, roster IDs and unresolved/ambiguous/installed rows, independent central directory parity, ZIP64 footer, truncated ZIP directory and mismatch detection; no actual entry contents exported.
+PASS: FacePackSmoke and ToolkitSmoke — existing matching/safety checks and 10 CMG exact backup/restore fixtures; QOL2K roster parsed; fixture SHA-256 inputs unchanged.
+PASS: Android release build, same signing certificate, package com.cpfilmz.careercreator and version 18 / 2.0.0-rc.3.
+NOT TESTED: real Odin document-picker export and central directory seek support, actual ARD2K archive inventory or appearance. No anonymous face identity inferred. No changes to career binary or SLAM logic.
+
 v2.0.0-rc.2 / version code 17 (2026-12-31)
 ===================================================
 PASS: FacePackSmoke — synthetic ZIP streaming without extracting archive, name and embedded CSV matches remap to target ID, same-ID candidates opt-in, SD preference, installed ID preservation, manual assignment and conflicting identity refusal, team-offset-only suggestions, selected bytes/SHA verification, bad archive signature, path traversal, duplicate paths and changed selection refusal; real QOL2K roster parsed with no donor required.
