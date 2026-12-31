@@ -1,3 +1,16 @@
+v2.2.0 stable / version code 29 (2026-12-31)
+OWNER PASS: confirmed final v2.2 RC2 device checklist success. No feature
+code changes from RC2; version labels and documentation only.
+PASS complete toolkit regression suite, including multi-pack ID/path
+isolation, checksum dupe/conflict handling, missing-only safeguards, lookup,
+IFF decoding, undo, cache, roster/CMG backup, and identity interchange.
+PASS original private inputs unchanged by SHA-256.
+PASS signed APK build, Android 29 / 2.2.0, original release certificate,
+v2/v3 signature and alignment verification.
+APK SHA-256: 4ad6370ff7eb6c7084d41ec10b95695d90b980a438cb73e356d8fb421c836bbe
+No new gameplay test requested; anonymous face identity, separate active-pack
+installation, and body/tattoo limitations remain as documented for RC2.
+
 v2.2.0-rc.2 / version code 28 (2026-12-31)
 OWNER RC1: deep scan completed and Ryan Nembhard returned no usable match
 in the available pack; no erroneous assignment reported.
@@ -16,7 +29,7 @@ on device by developer. Scan library up to five selected packs and 80,000
 combined entries; install from one active pack, no automated deletion.
 Exact-byte detection is not visual recognition or a guarantee of game
 compatibility. Career binary engine, editor fields and SLAM unmodified.
-Stable promotion pending final owner smoke test (no gameplay).
+OWNER PASS: confirmed final RC2 device checklist; promoted to 2.2.0 stable.
 
 v2.2.0-rc.1 / version code 27 (2026-12-31)
 PASS FaceNameEvidenceSmoke: normalized exact full names, explicit local
