@@ -192,28 +192,29 @@ public final class FaceSyncActivity extends ToolkitActivity {
         TextView info=new TextView(this);info.setText(face.mesh==null?"Texture-only: this IFF geometry variant is not supported.":"Original IFF: "+face.mesh.vertexCount()+" vertices, "+face.mesh.triangleCount()+" triangles. Drag to rotate; pinch to zoom.");content.addView(info);
         FrameLayout display=new FrameLayout(this);int screenDp=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density);content.addView(display,new LinearLayout.LayoutParams(-1,dp(Math.max(120,Math.min(290,screenDp-240)))));
         ImageView flat=new ImageView(this);flat.setScaleType(ImageView.ScaleType.FIT_CENTER);flat.setBackgroundColor(0xff14151a);
-        FaceMeshView mesh=face.mesh==null?null:new FaceMeshView(this,face.mesh);
+        FaceMeshView mesh=face.mesh==null?null:new FaceMeshView(this,face);
         if(mesh!=null)display.addView(mesh,new FrameLayout.LayoutParams(-1,-1));
         display.addView(flat,new FrameLayout.LayoutParams(-1,-1));flat.setVisibility(mesh==null?View.VISIBLE:View.GONE);
         LinearLayout controls=new LinearLayout(this);controls.setOrientation(0);content.addView(controls);
-        Spinner mode=new Spinner(this);List<String> modes=new ArrayList<>();if(mesh!=null){modes.add("3D geometry");if(!face.textures.isEmpty())modes.add("3D + texture (experimental)");}if(!face.textures.isEmpty())modes.add("Flat texture");
+        Spinner mode=new Spinner(this);List<String> modes=new ArrayList<>();if(mesh!=null){if(face.materialPreview())modes.add("3D color preview");if(!face.materialPreview()&&face.preferredColor>=0)modes.add("3D + texture (experimental)");modes.add("3D geometry");if(!face.textures.isEmpty()&&(face.materialPreview()||face.preferredColor<0))modes.add("3D + texture (experimental)");}if(!face.textures.isEmpty())modes.add("Flat texture");
         mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,modes));controls.addView(mode,new LinearLayout.LayoutParams(0,-2,1));
         if(mesh!=null){Button reset=new Button(this);reset.setText("Reset view");reset.setAllCaps(false);reset.setOnClickListener(v->mesh.reset());controls.addView(reset);}
-        Spinner textures=new Spinner(this);List<String> labels=new ArrayList<>();for(int i=0;i<face.textures.size();i++)labels.add("Texture "+(i+1)+" · "+face.textures.get(i).label());
+        Spinner textures=new Spinner(this);List<String> labels=new ArrayList<>();for(int i=0;i<face.textures.size();i++)labels.add("Texture "+(i+1)+" · "+face.textures.get(i).label()+(i==face.preferredColor?" • suggested color":""));
         textures.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));content.addView(textures);
-        if(!labels.isEmpty())textures.setSelection(labels.size()-1);else textures.setVisibility(View.GONE);
-        TextView hint=new TextView(this);hint.setText("3D texture mode applies one original texture at a time; hair, eyes and other materials may look wrong. Only confirm a player you recognize.");content.addView(hint);
+        if(!labels.isEmpty())textures.setSelection(face.preferredColor>=0?face.preferredColor:0);else textures.setVisibility(View.GONE);
+        TextView hint=new TextView(this);hint.setText(face.materialPreview()?"Color preview uses separate original skin and hair layers. Eye and mouth shading are approximations; only match a player you recognize.":face.mesh==null?"This IFF has readable textures, but its 3D geometry layout is not supported yet.":"This IFF does not have a recognized multi-material layout. Suggested color avoids most green/blue normal maps; single-layer rendering may still look wrong.");content.addView(hint);
         final int[] last={-1};final Bitmap[] bitmap={null};
         Runnable update=()->{
             String selected=(String)mode.getSelectedItem();if(selected==null)return;
-            boolean isFlat=selected.equals("Flat texture"),isTextured=selected.startsWith("3D +");
+            boolean isFlat=selected.equals("Flat texture"),isTextured=selected.startsWith("3D +"),isMaterial=selected.equals("3D color preview");
+            textures.setVisibility((isFlat||isTextured)&&!face.textures.isEmpty()?View.VISIBLE:View.GONE);
             int t=textures.getSelectedItemPosition();
             if((isFlat||isTextured)&&t>=0&&t<face.textures.size()){
                 if(last[0]!=t){bitmap[0]=textureBitmap(face.textures.get(t));last[0]=t;}
                 if(isFlat)flat.setImageBitmap(bitmap[0]);
             }
             flat.setVisibility(isFlat?View.VISIBLE:View.GONE);
-            if(mesh!=null){mesh.setVisibility(isFlat?View.INVISIBLE:View.VISIBLE);mesh.changeTexture(isTextured?bitmap[0]:null);}
+            if(mesh!=null){mesh.setVisibility(isFlat?View.INVISIBLE:View.VISIBLE);if(isMaterial)mesh.useMaterials();else mesh.changeTexture(isTextured?bitmap[0]:null);}
         };
         AdapterView.OnItemSelectedListener listener=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){update.run();}public void onNothingSelected(AdapterView<?> p){}};
         mode.setOnItemSelectedListener(listener);textures.setOnItemSelectedListener(listener);

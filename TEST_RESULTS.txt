@@ -1,3 +1,20 @@
+v2.1.0-rc.2 / version code 23 (2026-12-31)
+PASS private IFF: 13 validated material draw records; 38,954 original vertices,
+39,881 valid triangles, 5 original textures. Strip boundaries now handled
+per draw range. Distinct head color and alpha-tested hair textures recovered.
+PASS BC3 8-alpha and 6-alpha interpolation; opaque flat RGB remains supported.
+PASS synthetic suggested-color test avoids green normal/gray masks, no
+color guess when only those textures exist.
+PASS exact decoded skin/hair textures rendered in Mesa GLES 2.0 with the
+application shaders, tested front and angled views, zero GL errors.
+PASS previous full toolkit suite; latest decoder-specific tests pass.
+PASS original private fixtures unchanged, Android compilation/alignment/signature.
+APK SHA-256: 530eed96e615dd05421e0aa27c4dbec88591235f219e963b018169e5f20eb11b
+LIMITATIONS: material roles inferred from a single validated real IFF layout;
+shared eye/mouth shaders and textures approximated, transparent eye overlays
+omitted. Other variants may be texture-only. RC2 not yet tested on Android.
+No private game assets distributed.
+
 v2.1.0-rc.1 / version code 22 (2026-12-31)
 PASS private sample compressed IFF: 5 texture resources, 38,954 vertices,
 39,892 triangles; checked valid triangle indices, multiple texture RGB previews.

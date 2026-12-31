@@ -27,40 +27,98 @@ public final class IffFaceDecoder {
         }catch(DataFormatException e){throw new IOException("Damaged IFF compressed data.",e);}finally{z.end();}
     }
     public static final class Texture{
-        public final int width,height;public final String format;private final byte[] data;private final int start;
-        Texture(int width,int height,String format,byte[] data,int start){this.width=width;this.height=height;this.format=format;this.data=data;this.start=start;}
+        public final int width,height;public final String format;private final byte[] data;private final int start;final int semantic;
+        Texture(int width,int height,String format,byte[] data,int start,int semantic){this.width=width;this.height=height;this.format=format;this.data=data;this.start=start;this.semantic=semantic;}
         public String label(){return width+" × "+height+" "+format;}
         public int sampleStep(){int step=1;while(Math.max(width,height)/step>1024)step*=2;return step;}
         public int previewWidth(){return width/sampleStep();} public int previewHeight(){return height/sampleStep();}
         /** Opaque RGB preview: original IFF alpha may be a material mask. */
-        public int[] pixels(){
+        public int[] pixels(){return pixels(false);}
+        /** Raw alpha for alpha-tested hair; do not apply it to the skin material. */
+        public int[] pixels(boolean preserveAlpha){
             int step=sampleStep(),w=previewWidth(),h=previewHeight();int[] out=new int[w*h];int block=format.equals("DXT1")?8:16;
-            int[] colors=new int[4];
+            int[] colors=new int[4],alpha=new int[8];
             for(int y=0;y<height;y+=4)for(int x=0;x<width;x+=4){
                 int p=start+((y/4)*((width+3)/4)+x/4)*block+(block==16?8:0);
                 int c0=u16(data,p),c1=u16(data,p+2);colors[0]=rgb565(c0);colors[1]=rgb565(c1);
                 colors[2]=mix(colors[0],colors[1],block==16||c0>c1?2:1,block==16||c0>c1?1:1);
                 colors[3]=block==16||c0>c1?mix(colors[0],colors[1],1,2):0xff000000;
-                int bits=i32(data,p+4);
+                int bits=i32(data,p+4);long abits=0;
+                if(preserveAlpha&&block==16){
+                    int ap=p-8;alpha[0]=data[ap]&255;alpha[1]=data[ap+1]&255;
+                    if(alpha[0]>alpha[1])for(int j=1;j<=6;j++)alpha[j+1]=((7-j)*alpha[0]+j*alpha[1])/7;
+                    else{for(int j=1;j<=4;j++)alpha[j+1]=((5-j)*alpha[0]+j*alpha[1])/5;alpha[6]=0;alpha[7]=255;}
+                    for(int j=0;j<6;j++)abits|=(long)(data[ap+2+j]&255)<<(8*j);
+                }
                 for(int dy=0;dy<4&&y+dy<height;dy++)if((y+dy)%step==0)
                     for(int dx=0;dx<4&&x+dx<width;dx++)if((x+dx)%step==0)
-                        out[(y+dy)/step*w+(x+dx)/step]=colors[(bits>>>(2*(dy*4+dx)))&3];
+                        {int k=dy*4+dx,ci=(bits>>>(2*k))&3,col=colors[ci];
+                         if(preserveAlpha){int av=block==16?alpha[(int)((abits>>>(3*k))&7)]:c0<=c1&&ci==3?0:255;col=(col&0xffffff)|(av<<24);}
+                         out[(y+dy)/step*w+(x+dx)/step]=col;}
             }
             return out;
         }
     }
     private static int rgb565(int v){int r=v>>11,g=(v>>5)&63,b=v&31;return 0xff000000|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
     private static int mix(int a,int b,int wa,int wb){int c=0xff000000,sum=wa+wb;for(int i=0;i<24;i+=8)c|=((((a>>>i)&255)*wa+((b>>>i)&255)*wb)/sum)<<i;return c;}
+    public static final class Part {
+        public final int material,first,count;
+        Part(int material,int first,int count){this.material=material;this.first=first;this.count=count;}
+    }
     public static final class Mesh{
         public final float[] vertices; // xyz, normal xyz, uv; native source geometry, normalized uniformly for display
-        public final short[] triangles;
-        Mesh(float[] vertices,short[] triangles){this.vertices=vertices;this.triangles=triangles;}
+        public final short[] triangles;public final List<Part> parts;
+        Mesh(float[] vertices,short[] triangles,List<Part> parts){this.vertices=vertices;this.triangles=triangles;this.parts=Collections.unmodifiableList(parts);}
         public int vertexCount(){return vertices.length/8;}
         public int triangleCount(){return triangles.length/3;}
     }
     public static final class Face{
-        public final List<Texture> textures;public final Mesh mesh;
-        Face(List<Texture> textures,Mesh mesh){this.textures=Collections.unmodifiableList(textures);this.mesh=mesh;}
+        public final List<Texture> textures;public final Mesh mesh;public final Texture skin,hair;public final int preferredColor;
+        Face(List<Texture> textures,Mesh mesh){
+            this.textures=Collections.unmodifiableList(textures);this.mesh=mesh;
+            Texture[] pair=mesh==null||mesh.parts.isEmpty()?new Texture[2]:materialTextures(textures);
+            skin=pair[0];hair=pair[1];preferredColor=skin!=null?textures.indexOf(skin):suggestColor(textures);
+        }
+        public boolean materialPreview(){return skin!=null&&hair!=null&&mesh!=null&&!mesh.parts.isEmpty();}
+    }
+    /** Color-only fallback for unknown material layouts. Normal maps (e.g.
+     * predominantly green or blue), gray masks and sparse-alpha hair are
+     * excluded. This is a suggestion, not a material or identity claim. */
+    private static int suggestColor(List<Texture> textures){
+        int best=-1;double bestScore=Double.NEGATIVE_INFINITY;
+        for(int i=0;i<textures.size();i++){
+            Texture t=textures.get(i);if(t.width<128||t.height<128)continue;
+            int[] px=t.pixels(true);int n=0,opaque=0,warm=0,color=0;
+            for(int j=0;j<px.length;j+=23){
+                int c=px[j],a=c>>>24,r=(c>>>16)&255,g=(c>>>8)&255,b=c&255;n++;
+                if(a<96)continue;opaque++;
+                if(r>=g-3&&r>=b-3)warm++;
+                if(r-Math.min(g,b)>=7)color++;
+            }
+            if(opaque<n*.22||warm<opaque*.65||color<opaque*.20)continue;
+            // Heuristic only: typical head atlas is a colorful square layer,
+            // usually smaller than the body atlas. Prefer an evident BC3 head family.
+            boolean family=false;for(Texture x:textures)if(x!=t&&x.semantic!=0&&x.semantic==t.semantic&&x.format.equals("DXT1")&&x.width>=t.width&&x.height>=t.height)family=true;
+            double score=3.0*color/opaque+1.0*warm/opaque+(t.width==t.height?1:0)+(t.format.equals("DXT5")?2:0)+(family&&t.format.equals("DXT5")?3:0)+(t.width>=256&&t.width<=1024?.5:0);
+            if(score>bestScore){bestScore=score;best=i;}
+        }
+        return best;
+    }
+    /** The color resource family is shared by the body BC1 and head BC3 maps.
+     * Distinguish sparse alpha hair from the opaque head color by inspecting data.
+     * If multiple candidates exist, do not guess. */
+    private static Texture[] materialTextures(List<Texture> textures){
+        List<Texture> skin=new ArrayList<>(),hair=new ArrayList<>();
+        for(Texture t:textures){
+            if(!t.format.equals("DXT5")||t.width<256||t.height<256)continue;
+            boolean paired=false;for(Texture b:textures)if(t.semantic!=0&&b.semantic==t.semantic&&b.format.equals("DXT1")&&b.width>=t.width&&b.height>=t.height)paired=true;
+            int[] pixels=t.pixels(true);int samples=0,transparent=0,visible=0,warm=0;
+            for(int i=0;i<pixels.length;i+=17){int c=pixels[i],a=c>>>24,r=(c>>>16)&255,g=(c>>>8)&255,b=c&255;samples++;if(a<16)transparent++;if(a>=96){visible++;if(r>=g-5&&r>=b-5)warm++;}}
+            if(visible<samples*.025||warm<visible*.7)continue;
+            if(paired&&visible>=samples*.25)skin.add(t);
+            else if(!paired&&transparent>=samples*.25&&visible<=samples*.60)hair.add(t);
+        }
+        return new Texture[]{skin.size()==1?skin.get(0):null,hair.size()==1?hair.get(0):null};
     }
     public static Face read(byte[] input)throws IOException{
         check(range(input,0,32)&&i32(input,0)==0xff3bef94,"Not a supported NBA 2K14 PC IFF.");
@@ -89,7 +147,7 @@ public final class IffFaceDecoder {
             int w=u16(meta,m+0x68),h=u16(meta,m+0x6a);
             if(w<4||h<4||w>4096||h>4096||(w&(w-1))!=0||(h&(h-1))!=0)continue;
             long len=(long)((w+3)/4)*((h+3)/4)*(format.equals("DXT1")?8:16);
-            if(range(data,d,len)&&textures.size()<16)textures.add(new Texture(w,h,format,data,d));
+            if(range(data,d,len)&&textures.size()<16)textures.add(new Texture(w,h,format,data,d,i32(meta,m)));
         }
         Mesh mesh=modelStart<0?null:mesh(meta,data,modelStart,modelEnd,geometryDataEnd);
         check(mesh!=null||!textures.isEmpty(),"This IFF variant has no supported preview resources.");
@@ -129,32 +187,59 @@ public final class IffFaceDecoder {
                 if(index<v[1]+(long)v[2]*n&&index+(long)count*2>v[1])continue;
                 int max=0;boolean valid=true;for(int j=0;j<count;j++){int i=u16(d,index+j*2);if(i>=n){valid=false;break;}max=Math.max(max,i);}
                 if(!valid||max!=n-1)continue;
-                Mesh mesh=assemble(m,d,xyz,v[1],v[2],n,index,count);if(mesh!=null)return mesh;
+                Mesh mesh=assemble(m,d,xyz,v[1],v[2],n,index,count,start,directoryEnd);if(mesh!=null)return mesh;
             }
         }
         return null;
     }
-    private static Mesh assemble(byte[] m,byte[] d,int pos,int v,int stride,int n,int index,int count){
+    private static Mesh assemble(byte[] m,byte[] d,int pos,int v,int stride,int n,int index,int count,int directoryStart,int directoryEnd){
         float[] vertices=new float[n*8],min={Float.MAX_VALUE,Float.MAX_VALUE,Float.MAX_VALUE},max={-Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE};
         for(int j=0;j<n;j++){
             int a=pos+j*8,b=v+j*stride,k=j*8;
             if(u16(d,b+6)!=0||!signedUnit(d,b+14))return null;
-            for(int i=0;i<3;i++){float f=(short)u16(m,a+i*2);vertices[k+i]=f;min[i]=Math.min(min[i],f);max[i]=Math.max(max[i],f);vertices[k+3+i]=(short)u16(d,b+8+i*2)/32767f;}
+            for(int i=0;i<3;i++){float f=(short)u16(m,a+i*2);vertices[k+i]=f;min[i]=Math.min(min[i],f);max[i]=Math.max(max[i],f);vertices[k+3+i]=(short)u16(d,b+i*2)/32767f;}
             vertices[k+6]=(short)u16(d,b+16)/32767f;vertices[k+7]=(short)u16(d,b+18)/32767f;
         }
         float span=Math.max(max[0]-min[0],Math.max(max[1]-min[1],max[2]-min[2]));
         if(span<100||max[0]-min[0]<span*.2f||max[1]-min[1]<span*.3f||max[2]-min[2]<span*.1f)return null;
         for(int j=0;j<n;j++)for(int k=0;k<3;k++)vertices[j*8+k]=(vertices[j*8+k]-(max[k]+min[k])*.5f)*2/span;
-        short[] tris=new short[(count-2)*3];int at=0,discard=0;
-        for(int j=0;j<count-2;j++){
+        List<int[]> groups=materialGroups(m,d,directoryStart,directoryEnd,index,count,n);
+        boolean material=!groups.isEmpty();if(!material)groups=Collections.singletonList(new int[]{0,count,-1});
+        short[] tris=new short[(count-2)*3];int at=0,discard=0;List<Part> parts=new ArrayList<>();
+        for(int[] group:groups){int first=at;
+        for(int j=group[0];j<group[0]+group[1]-2;j++){
             int a=u16(d,index+j*2),b=u16(d,index+(j+1)*2),c=u16(d,index+(j+2)*2);
             if(a==b||a==c||b==c)continue;
             if(distance(vertices,a,b)>.38f||distance(vertices,b,c)>.38f||distance(vertices,c,a)>.38f){discard++;continue;}
-            if((j&1)==1){int t=a;a=b;b=t;}
+            if(((j-group[0])&1)==1){int t=a;a=b;b=t;}
             tris[at++]=(short)a;tris[at++]=(short)b;tris[at++]=(short)c;
         }
+        if(material&&at>first)parts.add(new Part(group[2],first,at-first));
+        }
         if(at/3<n/2||discard>at/30)return null;
-        return new Mesh(vertices,Arrays.copyOf(tris,at));
+        return new Mesh(vertices,Arrays.copyOf(tris,at),parts);
+    }
+    /** Parse contiguous 64-byte draw records. The declared index and vertex
+     * ranges must cover the entire model and every index must be in its own
+     * vertex range. Only the observed seven-material layout is recognized. */
+    private static List<int[]> materialGroups(byte[] m,byte[] d,int start,int end,int index,int count,int nv){
+        for(int p=start;p+32<=end;p+=4){
+            if(i32(m,p)!=0||i32(m,p+12)!=0||i32(m,p+16)!=0||i32(m,p+28)!=0)continue;
+            List<int[]> groups=new ArrayList<>();int next=0,vert=0,mask=0;
+            for(int q=p;q+32<=end&&groups.size()<64;q+=64){
+                int first=i32(m,q),len=i32(m,q+4),vn=i32(m,q+20),mat=i32(m,q+28);
+                if(first!=next||len<3||len>count-next||i32(m,q+8)!=len-2||i32(m,q+12)!=0||i32(m,q+16)!=vert||vn<=0||vn>nv-vert||mat<0||mat>6)break;
+                boolean valid=true;for(int i=first;i<first+len;i++){int v=u16(d,index+i*2);if(v<vert||v>=vert+vn){valid=false;break;}}
+                if(!valid)break;
+                groups.add(new int[]{first,len,mat});next+=len;vert+=vn;mask|=1<<mat;
+                if(next==count&&vert==nv&&mask==127){
+                    // Ensure the observed skin and hair slots contain substantial meshes.
+                    long skin=0,hair=0;for(int[] g:groups){if(g[2]==1)skin+=g[1];if(g[2]==6)hair+=g[1];}
+                    if(skin>=500&&hair>=500)return groups;break;
+                }
+            }
+        }
+        return Collections.emptyList();
     }
     private static float distance(float[] v,int a,int b){float x=v[a*8]-v[b*8],y=v[a*8+1]-v[b*8+1],z=v[a*8+2]-v[b*8+2];return (float)Math.sqrt(x*x+y*y+z*z);}
 }

@@ -2,6 +2,12 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.1 RC2 — Improved cyberface color preview
+
+[Download signed v2.1 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.2.apk)
+
+Version code 23. The inspector now reads validated per-material draw ranges, decodes the original BC3 hair transparency, separates the skin and hair color layers, and uses the actual vertex normals for lighting. **3D color preview** is the default for the supported seven-material layout; it is a preview, not the NBA 2K14 game shader. Eyes and mouth use neutral approximations when shared textures are unavailable. Single-layer and flat modes suggest a likely color texture instead of blindly choosing the last texture; normal maps and grayscale masks are rejected by the suggestion heuristic where distinguishable. This is not automatic player identification. Other IFF mesh layouts may still show only flat textures. The original sample was rendered from multiple angles with the app shaders on desktop OpenGL ES 2.0; RC2 Android device verification and other IFF variants remain outstanding. The original RC1 geometry and touch viewer were confirmed on Odin 3.
+
 ## v2.1 RC1 — 3D Cyberface Inspector (experimental)
 
 [Download signed v2.1 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.1/downloads/MyCareer_Creator_v2.1.0-rc.1.apk)
