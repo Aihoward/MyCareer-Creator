@@ -8,6 +8,11 @@ import java.util.zip.*;
  * Unknown variants fail closed. No assets or per-player IDs are built in. */
 public final class IffFaceDecoder {
     static final int MAX_RAW=32*1024*1024, MAX_VERTICES=65535;
+    // Observed resource-role and material-semantic hashes shared by different
+    // PC cyberfaces. These describe assets, never individual player identities.
+    static final int BODY=0x1121a627, MASK=0x1f963ce5, HIGH_MODEL=0x47f01028,
+        NORMAL=0x55fcc17e, HAIR=0x835dc651, HEAD=0xae2d486a;
+    static final int COLOR_SEM=0x665648e9, HAIR_SEM=0x9cf76119;
     static int u16(byte[] a,int p){return (a[p]&255)|((a[p+1]&255)<<8);}
     static int i32(byte[] a,int p){return u16(a,p)|(u16(a,p+2)<<16);}
     static boolean range(byte[] a,int p,long n){return p>=0&&n>=0&&p+(long)n<=a.length;}
@@ -27,16 +32,29 @@ public final class IffFaceDecoder {
         }catch(DataFormatException e){throw new IOException("Damaged IFF compressed data.",e);}finally{z.end();}
     }
     public static final class Texture{
-        public final int width,height;public final String format;private final byte[] data;private final int start;final int semantic;
-        Texture(int width,int height,String format,byte[] data,int start,int semantic){this.width=width;this.height=height;this.format=format;this.data=data;this.start=start;this.semantic=semantic;}
-        public String label(){return width+" × "+height+" "+format;}
+        public final int width,height;public final String format;private final byte[] data;private final int start;final int semantic,resourceId;
+        Texture(int width,int height,String format,byte[] data,int start,int semantic){this(width,height,format,data,start,semantic,0);}
+        Texture(int width,int height,String format,byte[] data,int start,int semantic,int resourceId){this.width=width;this.height=height;this.format=format;this.data=data;this.start=start;this.semantic=semantic;this.resourceId=resourceId;}
+        boolean isRole(int id,int sem){return resourceId==id&&semantic==sem;}
+        public String label(){
+            String role=isRole(HEAD,COLOR_SEM)?"Face color":isRole(HAIR,HAIR_SEM)?"Hair color":isRole(BODY,COLOR_SEM)?"Body color":isRole(NORMAL,0x218568e4)?"Normal map":isRole(MASK,0xb90ecf8f)?"Material mask":"";
+            return (role.isEmpty()?"":role+" · ")+width+" × "+height+" "+format;
+        }
         public int sampleStep(){int step=1;while(Math.max(width,height)/step>1024)step*=2;return step;}
         public int previewWidth(){return width/sampleStep();} public int previewHeight(){return height/sampleStep();}
         /** Opaque RGB preview: original IFF alpha may be a material mask. */
         public int[] pixels(){return pixels(false);}
         /** Raw alpha for alpha-tested hair; do not apply it to the skin material. */
         public int[] pixels(boolean preserveAlpha){
-            int step=sampleStep(),w=previewWidth(),h=previewHeight();int[] out=new int[w*h];int block=format.equals("DXT1")?8:16;
+            int step=sampleStep(),w=previewWidth(),h=previewHeight();int[] out=new int[w*h];
+            if(format.equals("BGRA8")){
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                    int p=start+((y*step)*width+x*step)*4;
+                    out[y*w+x]=i32(data,p)| (preserveAlpha?0:0xff000000);
+                }
+                return out;
+            }
+            int block=format.equals("DXT1")?8:16;
             int[] colors=new int[4],alpha=new int[8];
             for(int y=0;y<height;y+=4)for(int x=0;x<width;x+=4){
                 int p=start+((y/4)*((width+3)/4)+x/4)*block+(block==16?8:0);
@@ -85,6 +103,7 @@ public final class IffFaceDecoder {
      * predominantly green or blue), gray masks and sparse-alpha hair are
      * excluded. This is a suggestion, not a material or identity claim. */
     private static int suggestColor(List<Texture> textures){
+        for(int i=0;i<textures.size();i++)if(textures.get(i).isRole(HEAD,COLOR_SEM))return i;
         int best=-1;double bestScore=Double.NEGATIVE_INFINITY;
         for(int i=0;i<textures.size();i++){
             Texture t=textures.get(i);if(t.width<128||t.height<128)continue;
@@ -110,6 +129,14 @@ public final class IffFaceDecoder {
     private static Texture[] materialTextures(List<Texture> textures){
         List<Texture> skin=new ArrayList<>(),hair=new ArrayList<>();
         for(Texture t:textures){
+            if(t.isRole(HEAD,COLOR_SEM))skin.add(t);
+            if(t.isRole(HAIR,HAIR_SEM))hair.add(t);
+        }
+        // Use explicit roles regardless of complexion, color or alpha distribution.
+        // Duplicated/partial roles are ambiguous; never let a normal map substitute.
+        if(!skin.isEmpty()||!hair.isEmpty())
+            return new Texture[]{skin.size()==1?skin.get(0):null,hair.size()==1?hair.get(0):null};
+        for(Texture t:textures){
             if(!t.format.equals("DXT5")||t.width<256||t.height<256)continue;
             boolean paired=false;for(Texture b:textures)if(t.semantic!=0&&b.semantic==t.semantic&&b.format.equals("DXT1")&&b.width>=t.width&&b.height>=t.height)paired=true;
             int[] pixels=t.pixels(true);int samples=0,transparent=0,visible=0,warm=0;
@@ -131,35 +158,53 @@ public final class IffFaceDecoder {
             check(p>=prev&&range(input,p,n),"Invalid IFF stream bounds.");
             raw[i]=inflate(input,p,n,expected);prev=p+n;
         }
-        byte[] meta=raw[0],data=raw[1];List<Texture> textures=new ArrayList<>();int modelStart=-1,modelEnd=meta.length,geometryDataEnd=data.length;
+        byte[] meta=raw[0],data=raw[1];List<Texture> textures=new ArrayList<>();
         int resourcesAt=table+64;
+        List<Resource> entries=new ArrayList<>();
         for(int j=0;j<resources;j++){
-            int p=resourcesAt+j*20,type=i32(input,p+4),m=i32(input,p+12),d=i32(input,p+16);
-            if(type==0xe26c9b5d&&m>=0&&m<meta.length&&d>=0&&d<data.length){
-                if(modelStart<0&&d==0)modelStart=m;
-                else{if(m>modelStart)modelEnd=Math.min(modelEnd,m);if(d>0)geometryDataEnd=Math.min(geometryDataEnd,d);}
+            int p=resourcesAt+j*20,id=i32(input,p),type=i32(input,p+4),m=i32(input,p+12),d=i32(input,p+16);
+            if(m>=0&&m<meta.length&&d>=0&&d<data.length)entries.add(new Resource(id,type,m,d));
+        }
+        // Metadata and data are independently ordered; each pointer is relative
+        // to its own resource. Bound each resource by the next distinct offset.
+        for(Resource r:entries){
+            r.me=meta.length;r.de=data.length;
+            for(Resource x:entries)if(x!=r){
+                if(x.m==r.m||x.d==r.d)r.ambiguous=true;
+                if(x.m>r.m)r.me=Math.min(r.me,x.m);
+                if(x.d>r.d)r.de=Math.min(r.de,x.d);
             }
-            if(type!=0x5c369069)continue;
-            if(d>0)geometryDataEnd=Math.min(geometryDataEnd,d);
-            if(!range(meta,m,0x6c))continue;
-            String format=tag(meta,m+8,"DXT1")&&tag(meta,m+28,"DXT1")?"DXT1":tag(meta,m+8,"DXT5")&&tag(meta,m+28,"DXT5")?"DXT5":null;
+            if(r.ambiguous||r.type!=0x5c369069||r.me-r.m<0x6c)continue;
+            int m=r.m,d=r.d;
+            String format=tag(meta,m+8,"DXT1")&&tag(meta,m+28,"DXT1")?"DXT1":
+                tag(meta,m+8,"DXT5")&&tag(meta,m+28,"DXT5")?"DXT5":
+                i32(meta,m+8)==21&&i32(meta,m+28)==21?"BGRA8":null;
             if(format==null)continue;
             int w=u16(meta,m+0x68),h=u16(meta,m+0x6a);
             if(w<4||h<4||w>4096||h>4096||(w&(w-1))!=0||(h&(h-1))!=0)continue;
-            long len=(long)((w+3)/4)*((h+3)/4)*(format.equals("DXT1")?8:16);
-            if(range(data,d,len)&&textures.size()<16)textures.add(new Texture(w,h,format,data,d,i32(meta,m)));
+            long len=format.equals("BGRA8")?(long)w*h*4:(long)((w+3)/4)*((h+3)/4)*(format.equals("DXT1")?8:16);
+            if(range(data,d,len)&&d+len<=r.de&&textures.size()<16)textures.add(new Texture(w,h,format,data,d,i32(meta,m),r.id));
         }
-        Mesh mesh=modelStart<0?null:mesh(meta,data,modelStart,modelEnd,geometryDataEnd);
+        Mesh mesh=null;
+        // Prefer the known high-detail head model, even if textures precede it.
+        for(int pass=0;pass<2&&mesh==null;pass++)for(Resource r:entries){
+            if(r.ambiguous||r.type!=0xe26c9b5d||(pass==0)!=(r.id==HIGH_MODEL))continue;
+            mesh=mesh(meta,data,r.m,r.me,r.d,r.de);if(mesh!=null)break;
+        }
         check(mesh!=null||!textures.isEmpty(),"This IFF variant has no supported preview resources.");
         return new Face(textures,mesh);
+    }
+    private static final class Resource{
+        final int id,type,m,d;int me,de;boolean ambiguous;
+        Resource(int id,int type,int m,int d){this.id=id;this.type=type;this.m=m;this.d=d;}
     }
     private static boolean signedUnit(byte[] a,int p){int x=u16(a,p);return x==32767||x==32769;}
     /** The model directory supplies a packed normal/tangent/UV stream, and the strip
      * index count/pointer. Match its vertex count to the contiguous packed position
      * stream. Validate indices, alignment, position markers and edge lengths.
      * This deliberately does not reinterpret unknown geometry layouts. */
-    static Mesh mesh(byte[] m,byte[] d,int start,int end,int dataEnd){
-        if(start<0||end<=start||end>m.length||dataEnd<0||dataEnd>d.length)return null;
+    static Mesh mesh(byte[] m,byte[] d,int start,int end,int dataStart,int dataEnd){
+        if(start<0||end<=start||end>m.length||dataStart<0||dataEnd<=dataStart||dataEnd>d.length)return null;
         Map<Integer,List<Integer>> positions=new HashMap<>();
         int p=(start+7)&~7;
         while(p+8<=end){
@@ -174,7 +219,9 @@ public final class IffFaceDecoder {
         for(int q=start;q+12<=directoryEnd;q+=4){
             int stride=i32(m,q),bytes=i32(m,q+4),ptr=i32(m,q+8);
             if((stride!=28&&stride!=36)||bytes<=0||bytes%stride!=0||(ptr&1)==0)continue;
-            int n=bytes/stride,v=ptr&~1;if(n>MAX_VERTICES||v%16!=0||!positions.containsKey(n)||v<0||v+(long)bytes>dataEnd)continue;
+            int n=bytes/stride,offset=ptr&~1;
+            if(n>MAX_VERTICES||offset%16!=0||!positions.containsKey(n)||offset<0||dataStart+(long)offset+bytes>dataEnd)continue;
+            int v=dataStart+offset;
             boolean good=true;for(int j=0;j<n;j+=Math.max(1,n/128)){int at=v+j*stride;if(u16(d,at+6)!=0||!signedUnit(d,at+14)){good=false;break;}}
             if(good)candidates.add(new int[]{n,v,stride});
         }
@@ -182,8 +229,9 @@ public final class IffFaceDecoder {
         for(int[] v:candidates){
             int n=v[0];if(positions.get(n).size()!=1)continue;int xyz=positions.get(n).get(0);
             for(int q=start;q+8<=directoryEnd;q+=4){
-                int count=i32(m,q),ptr=i32(m,q+4),index=ptr&~1;
-                if(count<n||count>n*8||(ptr&1)==0||index%16!=0||index<0||index+(long)count*2>dataEnd)continue;
+                int count=i32(m,q),ptr=i32(m,q+4),offset=ptr&~1;
+                if(count<n||count>n*8||(ptr&1)==0||offset%16!=0||offset<0||dataStart+(long)offset+(long)count*2>dataEnd)continue;
+                int index=dataStart+offset;
                 if(index<v[1]+(long)v[2]*n&&index+(long)count*2>v[1])continue;
                 int max=0;boolean valid=true;for(int j=0;j<count;j++){int i=u16(d,index+j*2);if(i>=n){valid=false;break;}max=Math.max(max,i);}
                 if(!valid||max!=n-1)continue;

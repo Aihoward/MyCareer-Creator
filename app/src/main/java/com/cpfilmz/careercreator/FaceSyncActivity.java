@@ -196,13 +196,13 @@ public final class FaceSyncActivity extends ToolkitActivity {
         if(mesh!=null)display.addView(mesh,new FrameLayout.LayoutParams(-1,-1));
         display.addView(flat,new FrameLayout.LayoutParams(-1,-1));flat.setVisibility(mesh==null?View.VISIBLE:View.GONE);
         LinearLayout controls=new LinearLayout(this);controls.setOrientation(0);content.addView(controls);
-        Spinner mode=new Spinner(this);List<String> modes=new ArrayList<>();if(mesh!=null){if(face.materialPreview())modes.add("3D color preview");if(!face.materialPreview()&&face.preferredColor>=0)modes.add("3D + texture (experimental)");modes.add("3D geometry");if(!face.textures.isEmpty()&&(face.materialPreview()||face.preferredColor<0))modes.add("3D + texture (experimental)");}if(!face.textures.isEmpty())modes.add("Flat texture");
+        Spinner mode=new Spinner(this);List<String> modes=new ArrayList<>();if(mesh!=null){if(face.materialPreview())modes.add("3D color preview");modes.add("3D geometry");if(!face.textures.isEmpty())modes.add("3D + texture (experimental)");}if(!face.textures.isEmpty())modes.add("Flat texture");
         mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,modes));controls.addView(mode,new LinearLayout.LayoutParams(0,-2,1));
         if(mesh!=null){Button reset=new Button(this);reset.setText("Reset view");reset.setAllCaps(false);reset.setOnClickListener(v->mesh.reset());controls.addView(reset);}
         Spinner textures=new Spinner(this);List<String> labels=new ArrayList<>();for(int i=0;i<face.textures.size();i++)labels.add("Texture "+(i+1)+" · "+face.textures.get(i).label()+(i==face.preferredColor?" • suggested color":""));
         textures.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));content.addView(textures);
         if(!labels.isEmpty())textures.setSelection(face.preferredColor>=0?face.preferredColor:0);else textures.setVisibility(View.GONE);
-        TextView hint=new TextView(this);hint.setText(face.materialPreview()?"Color preview uses separate original skin and hair layers. Eye and mouth shading are approximations; only match a player you recognize.":face.mesh==null?"This IFF has readable textures, but its 3D geometry layout is not supported yet.":"This IFF does not have a recognized multi-material layout. Suggested color avoids most green/blue normal maps; single-layer rendering may still look wrong.");content.addView(hint);
+        TextView hint=new TextView(this);hint.setText(face.materialPreview()?"Full color: original skin and hair textures selected automatically. Eye and mouth shading are approximations; only match a player you recognize.":face.mesh==null?"This IFF has readable textures, but its 3D geometry layout is not supported yet.":"Full color is not supported for this layout yet. Geometry is shown rather than applying a potentially incorrect texture. You can inspect individual textures manually.");content.addView(hint);
         final int[] last={-1};final Bitmap[] bitmap={null};
         Runnable update=()->{
             String selected=(String)mode.getSelectedItem();if(selected==null)return;

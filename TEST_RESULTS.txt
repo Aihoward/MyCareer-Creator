@@ -1,3 +1,20 @@
+v2.1.0-rc.3 / version code 24 (2026-12-31)
+PASS three private PC IFF variants, each with 5 textures and 13 draw ranges:
+  DXT5 HD: 38,954 vertices / 39,881 triangles;
+  BGRA8 SD: 3,155 vertices / 4,732 triangles;
+  DXT5 SD with texture resources preceding geometry: 2,980 vertices / 4,599 triangles.
+PASS explicit shared material role IDs, original skin/hair layer selection,
+raw BGRA channel order and alpha, BC1/BC3 alpha, resource bounds and malformed input.
+PASS all three rendered in Mesa GLES 2.0 with the actual application shaders
+at 0 and 40 degrees yaw; inspected color/material appearance, no GL errors.
+PASS all toolkit, FacePack, reports, preview matching, lookup, index and IFF tests.
+PASS all original private ROS/CMG/IFF SHA-256 checks, Android compilation,
+original certificate, v2/v3 signing and alignment.
+APK SHA-256: 0607872c95459605a4484eb966c668e1efbac8054cbc2302a094fc75b10b6895
+LIMITATIONS: not all IFF variants are known; shared game eye, mouth and
+accessory materials remain approximations. Android RC3 runtime not yet tested.
+No private game assets distributed; career and installer engines unchanged.
+
 v2.1.0-rc.2 / version code 23 (2026-12-31)
 PASS private IFF: 13 validated material draw records; 38,954 original vertices,
 39,881 valid triangles, 5 original textures. Strip boundaries now handled

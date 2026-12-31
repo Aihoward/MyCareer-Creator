@@ -39,6 +39,10 @@ public class IffFaceSmoke {
         for(int j=0;j<16;j++)check((rgba[j]>>>24)==expectedEight[j%8],"BC3 8-alpha interpolation");
         block[0]=0;block[1]=(byte)255;rgba=alpha.pixels(true);int[] expectedSix={0,255,51,102,153,204,0,255};
         for(int j=0;j<16;j++)check((rgba[j]>>>24)==expectedSix[j%8],"BC3 6-alpha interpolation");
+        byte[] bgra={12,34,56,78, (byte)201,(byte)155,99,0};
+        IffFaceDecoder.Texture raw=new IffFaceDecoder.Texture(2,1,"BGRA8",bgra,0,0);
+        check(Arrays.equals(raw.pixels(true),new int[]{0x4e38220c,0x00639bc9}),"BGRA channels and raw alpha");
+        check(Arrays.equals(raw.pixels(false),new int[]{0xff38220c,0xff639bc9}),"BGRA opaque skin preview");
         for(int x:alpha.pixels())check((x>>>24)==255,"Opaque flat preview");
         byte[] green=new byte[128*128/2],warm=new byte[128*128/2],gray=new byte[128*128/2];
         for(int j=0;j<green.length;j+=8){shortAt(green,j,0x07e0);shortAt(warm,j,0xcbcb);shortAt(gray,j,0xffff);}
@@ -50,24 +54,25 @@ public class IffFaceSmoke {
         try{IffFaceDecoder.read(Arrays.copyOf(f,f.length-2));throw new AssertionError("Truncation accepted");}catch(IOException expected){}
         byte[] bomb=f.clone();put(bomb,44,64*1024*1024);try{IffFaceDecoder.read(bomb);throw new AssertionError("Inflation bomb accepted");}catch(IOException expected){}
         byte[] corrupt=f.clone();corrupt[corrupt.length-2]^=1;try{IffFaceDecoder.read(corrupt);throw new AssertionError("Corrupt zlib accepted");}catch(IOException expected){}
-        System.out.println("PASS synthetic BC1/BC3 texture decode and malformed IFF rejection");
+        System.out.println("PASS synthetic BC1/BC3/BGRA8 texture decode and malformed IFF rejection");
         if(args.length>0){
-            Path privateFixture=Paths.get(args[0],"png20651.iff");
-            if(Files.exists(privateFixture)){
+            String[] names={"png20651.iff","png19000.iff","png8858.iff"};
+            int[] verts={38954,3155,2980},tris={39881,4732,4599};
+            for(int i=0;i<names.length;i++){
+                Path privateFixture=Paths.get(args[0],names[i]);if(!Files.exists(privateFixture))continue;
                 IffFaceDecoder.Face sample=IffFaceDecoder.read(Files.readAllBytes(privateFixture));
                 check(sample.textures.size()==5,"Private sample texture inventory");
-                check(sample.mesh!=null&&sample.mesh.vertexCount()==38954&&sample.mesh.triangleCount()==39881,"Private sample geometry");
+                check(sample.mesh!=null&&sample.mesh.vertexCount()==verts[i]&&sample.mesh.triangleCount()==tris[i],"Private sample geometry");
                 for(IffFaceDecoder.Texture t:sample.textures)check(t.pixels().length==t.previewWidth()*t.previewHeight(),"Texture preview");
-                for(short i:sample.mesh.triangles)check((i&65535)<sample.mesh.vertexCount(),"Triangle index valid");
-                check(sample.materialPreview()&&sample.skin==sample.textures.get(4)&&sample.hair==sample.textures.get(3)&&sample.preferredColor==4,"Original head color and hair texture selected");
+                for(short index:sample.mesh.triangles)check((index&65535)<sample.mesh.vertexCount(),"Triangle index valid");
+                check(sample.materialPreview()&&sample.skin.isRole(IffFaceDecoder.HEAD,IffFaceDecoder.COLOR_SEM)&&sample.hair.isRole(IffFaceDecoder.HAIR,IffFaceDecoder.HAIR_SEM)&&sample.textures.get(sample.preferredColor)==sample.skin,"Original head color and hair textures selected by role");
+                check(sample.skin.format.equals(i==1?"BGRA8":"DXT5")&&sample.hair.format.equals(sample.skin.format),"Expected color formats");
                 check(sample.mesh.parts.size()==13,"13 validated draw records");
                 int coverage=0;for(IffFaceDecoder.Part part:sample.mesh.parts){check(part.first==coverage&&part.count%3==0&&part.material>=0&&part.material<=6,"Partition bounds");coverage+=part.count;}
                 check(coverage==sample.mesh.triangles.length,"All triangles partitioned");
                 int transparent=0,opaque=0;for(int px:sample.hair.pixels(true)){if((px>>>24)<16)transparent++;if((px>>>24)>128)opaque++;}
                 check(transparent>0&&opaque>0,"Hair's original alpha cutout recovered");
-                System.out.println("PASS original skin/hair separation, 13 submeshes and BC3 alpha");
-
-                System.out.println("PASS private IFF: 5 textures, 38,954 vertices, 39,881 triangles (unchanged original)");
+                System.out.println("PASS private "+names[i]+": "+sample.skin.format+", "+verts[i]+" vertices, "+tris[i]+" triangles, 13 parts, original skin/hair with alpha");
             }
         }
     }
