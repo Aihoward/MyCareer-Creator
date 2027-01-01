@@ -1,3 +1,14 @@
+v2.2.1 stable / version code 32 (2027-01-01)
+OWNER PASS: confirmed RC2 visual fix worked on Odin 3.
+Promoted RC2 with only version labels and release documentation changed.
+PASS full toolkit regression suite, exact reordered texture pixel tests,
+all five private IFF fixtures, and private input SHA-256 integrity.
+PASS signed stable APK, original release certificate, v2/v3 signatures,
+alignment, versionCode 32 / 2.2.1.
+APK SHA-256: 91a896073fc747c496ae861155c23e40dc8ebfe0fdde9d3a3311561accc58895
+No new gameplay or installation behavior; no further device test required
+for the label-only promotion. Unknown IFF variants remain unsupported.
+
 v2.2.1-rc.2 / version code 31 (2027-01-01)
 FIX owner-reported scrambled colors on RC1 front-directory IFFs.
 Reconstruct logical texture data from the original chunk directory;
@@ -11,7 +22,7 @@ PASS complete toolkit regression suite and private-input SHA-256 check.
 PASS signed APK build, versionCode 31 / 2.2.1-rc.2, original certificate,
 v2/v3 signatures and zip alignment.
 APK SHA-256: 0742392f9cbcad771464d49d7b30264d1a4f698bb92b960c4b1b2d0f648e61f6
-Android visual check pending. No career or installation behavior changes.
+OWNER PASS: subsequently confirmed RC2 worked on Android. No career or installation behavior changes.
 Private fixtures and preview renders are not included in the distribution.
 
 v2.2.1-rc.1 / version code 30 (2027-01-01)

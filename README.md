@@ -2,21 +2,29 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
-## v2.2.1 RC2 — Cyberface texture layout hotfix (January 1, 2027)
+## v2.2.1 — Stable cyberface inspector hotfix (January 1, 2027)
+
+[Download MyCareer Creator v2.2.1 (signed APK)](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/main/downloads/MyCareer_Creator_v2.2.1.apk)
+
+Version code 32. Promoted from the owner-tested RC2 with only version labels and release documentation changed. Fixes the original PC IFF front-stream-directory layout that could report “Invalid IFF stream bounds” or display scrambled colors. The decoder now reconstructs the logical texture data using validated original chunk offsets with support for both tested PC and older RED MC layouts. Owner confirmed the RC2 Android visual test passed. No changes to MyCareer generation, editor, SLAM, name matching or installation behavior. Unknown IFF layouts may still be unsupported.
+
+Install over your existing version to keep your saved identities, settings and undo backups; do not uninstall or clear app data. Original IFF files remain unchanged.
+
+## v2.2.1 RC2 — Cyberface texture layout hotfix (historical)
 
 [Download signed v2.2.1 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.1-rc.2.apk)
 
-RC1 opened the original PC IFF containers, but certain textures appeared scrambled because their compressed stream stored chunks in priority/mip order rather than logical resource order. RC2 reconstructs the logical texture stream using its original chunk directory, with strict range, overlap, and size validation. The two reported files render with normal skin and hair in a desktop GLES2 preview using the app shaders. Older IFF layouts remain supported. No source IFF is modified. Regression tests check exact decoded pixel values and malformed chunk directories. Android visual confirmation is still pending; the stable branch is unchanged.
+RC1 opened the original PC IFF containers, but certain textures appeared scrambled because their compressed stream stored chunks in priority/mip order rather than logical resource order. RC2 reconstructs the logical texture stream using its original chunk directory, with strict range, overlap, and size validation. The two reported files render with normal skin and hair in a desktop GLES2 preview using the app shaders. Older IFF layouts remain supported. No source IFF is modified. Regression tests check exact decoded pixel values and malformed chunk directories. The owner subsequently confirmed the Android visual test passed; superseded by stable v2.2.1.
 
-## v2.2.1 RC1 — Cyberface inspector compatibility hotfix (January 1, 2027)
+## v2.2.1 RC1 — Cyberface inspector compatibility hotfix (historical)
 
 [Download signed v2.2.1 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.1-rc.1.apk)
 
 Version code 30. Adds support for the validated PC IFF front-stream-directory layout with auxiliary records before the resource table. The observed data stream can declare 16 bytes beyond the actual compressed payload size; the decoder recognizes only the observed layout and exact permitted length difference, with strict stream bounds and zlib/checksum validation. Both owner-supplied files that previously failed with “Invalid IFF stream bounds” now decode five textures, validated 3D geometry, 13 draw parts, original BC3 skin color and BGRA8 hair with alpha. All three previous sample formats remain supported. No assets or file identities are embedded in the APK.
 
-Install over v2.2.0; test only the two original IFFs in the inspector. Stable v2.2.0 remains on main pending this device check. No career, editor, SLAM, face matching or installation changes. Unknown IFF layouts may still be unsupported; preview rendering and native game appearance are distinct.
+RC1 was superseded by RC2 after the owner reported scrambled textures on the original two IFFs. No career, editor, SLAM, face matching or installation changes. Unknown IFF layouts may still be unsupported; preview rendering and native game appearance are distinct.
 
-## v2.2.0 — Stable release (December 31, 2026)
+## v2.2.0 — Previous stable release (December 31, 2026)
 
 [Download MyCareer Creator v2.2.0 (signed APK)](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/main/downloads/MyCareer_Creator_v2.2.0.apk)
 
