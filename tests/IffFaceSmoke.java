@@ -25,11 +25,41 @@ public class IffFaceSmoke {
         put(file,96+4,0x5c369069);put(file,116+4,0x5c369069);put(file,116+12,128);put(file,116+16,8);
         System.arraycopy(a,0,file,header,a.length);System.arraycopy(b,0,file,header+a.length,b.length);return file;
     }
+    /** Synthetic front-table layout, with auxiliary records between the
+     * stream descriptors and resource directory, and declared data +16. */
+    static byte[] frontFixture()throws IOException{
+        byte[] old=fixture();int extra=48,header=136+extra;
+        byte[] f=new byte[old.length+extra];
+        System.arraycopy(old,0,f,0,96);
+        System.arraycopy(old,96,f,96+extra,old.length-96);
+        put(f,4,header);put(f,32,0xbb05a9c1);put(f,36,0xbb05a9c1);put(f,40,0x80);
+        put(f,64,0x411536d5);put(f,68,0x411536d5);put(f,72,0x20);
+        put(f,52,header);put(f,84,IffFaceDecoder.i32(old,84)+extra);
+        put(f,76,IffFaceDecoder.i32(old,76)+16);
+        // Distinct auxiliary bytes deliberately cannot act as a stream table.
+        Arrays.fill(f,96,96+extra,(byte)0x31);
+        return f;
+    }
+    static void rejects(byte[] f,String what)throws IOException{
+        try{IffFaceDecoder.read(f);throw new AssertionError(what+" accepted");}catch(IOException expected){}
+    }
     public static void main(String[] args)throws Exception{
         byte[] f=fixture();IffFaceDecoder.Face decoded=IffFaceDecoder.read(f);
         check(decoded.mesh==null&&decoded.textures.size()==2,"Two texture resources");
         for(int x:decoded.textures.get(0).pixels())check(x==0xffff0000,"BC1 red");
         for(int x:decoded.textures.get(1).pixels())check(x==0xff0000ff,"BC3 blue");
+        byte[] front=frontFixture();IffFaceDecoder.Face frontDecoded=IffFaceDecoder.read(front);
+        check(frontDecoded.textures.size()==2&&frontDecoded.mesh==null,"Front-table resource directory");
+        for(int i=0;i<2;i++)check(Arrays.equals(frontDecoded.textures.get(i).pixels(),decoded.textures.get(i).pixels()),"Front-table exact texture pixels");
+        byte[] noPadding=front.clone();put(noPadding,76,24);check(IffFaceDecoder.read(noPadding).textures.size()==2,"Front-table exact unpadded length");
+        byte[] bad=front.clone();put(bad,76,39);rejects(bad,"Mismatched data size");
+        bad=front.clone();put(bad,44,272);rejects(bad,"First stream padding");
+        bad=front.clone();put(bad,84,IffFaceDecoder.i32(front,52));rejects(bad,"Overlapping streams");
+        bad=front.clone();put(bad,64,0);rejects(bad,"Invalid front-table role");
+        bad=front.clone();put(bad,88,Integer.MAX_VALUE);rejects(bad,"Out-of-bounds front stream");
+        rejects(Arrays.copyOf(front,front.length-1),"Truncated front stream");
+        bad=front.clone();bad[bad.length-2]^=1;rejects(bad,"Corrupt front stream");
+        System.out.println("PASS synthetic front-table auxiliary directory, exact and +16 length, bounds and corruption rejection");
         byte[] block=new byte[16];block[0]=(byte)255;block[1]=0;long selectors=0;
         for(int j=0;j<16;j++)selectors|=(long)(j%8)<<(j*3);
         for(int j=0;j<6;j++)block[2+j]=(byte)(selectors>>>(j*8));
@@ -56,8 +86,8 @@ public class IffFaceSmoke {
         byte[] corrupt=f.clone();corrupt[corrupt.length-2]^=1;try{IffFaceDecoder.read(corrupt);throw new AssertionError("Corrupt zlib accepted");}catch(IOException expected){}
         System.out.println("PASS synthetic BC1/BC3/BGRA8 texture decode and malformed IFF rejection");
         if(args.length>0){
-            String[] names={"png20651.iff","png19000.iff","png8858.iff"};
-            int[] verts={38954,3155,2980},tris={39881,4732,4599};
+            String[] names={"png20651.iff","png19000.iff","png8858.iff","png19171.iff","png19519.iff"};
+            int[] verts={38954,3155,2980,2854,3385},tris={39881,4732,4599,4654,4677};
             for(int i=0;i<names.length;i++){
                 Path privateFixture=Paths.get(args[0],names[i]);if(!Files.exists(privateFixture))continue;
                 IffFaceDecoder.Face sample=IffFaceDecoder.read(Files.readAllBytes(privateFixture));
@@ -66,7 +96,7 @@ public class IffFaceSmoke {
                 for(IffFaceDecoder.Texture t:sample.textures)check(t.pixels().length==t.previewWidth()*t.previewHeight(),"Texture preview");
                 for(short index:sample.mesh.triangles)check((index&65535)<sample.mesh.vertexCount(),"Triangle index valid");
                 check(sample.materialPreview()&&sample.skin.isRole(IffFaceDecoder.HEAD,IffFaceDecoder.COLOR_SEM)&&sample.hair.isRole(IffFaceDecoder.HAIR,IffFaceDecoder.HAIR_SEM)&&sample.textures.get(sample.preferredColor)==sample.skin,"Original head color and hair textures selected by role");
-                check(sample.skin.format.equals(i==1?"BGRA8":"DXT5")&&sample.hair.format.equals(sample.skin.format),"Expected color formats");
+                check(sample.skin.format.equals(i==1?"BGRA8":"DXT5")&&sample.hair.format.equals(i==1||i>=3?"BGRA8":"DXT5"),"Expected color formats");
                 check(sample.mesh.parts.size()==13,"13 validated draw records");
                 int coverage=0;for(IffFaceDecoder.Part part:sample.mesh.parts){check(part.first==coverage&&part.count%3==0&&part.material>=0&&part.material<=6,"Partition bounds");coverage+=part.count;}
                 check(coverage==sample.mesh.triangles.length,"All triangles partitioned");

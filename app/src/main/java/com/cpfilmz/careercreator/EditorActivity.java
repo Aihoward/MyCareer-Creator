@@ -74,7 +74,7 @@ public final class EditorActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(BG);body=column();body.setPadding(dp(16),dp(14),dp(16),dp(24));sc.addView(body);setContentView(sc);
         choices.clear();keys.clear();fields.clear();overall=null;slamToggle=null;zipToggle=null;
         button(body,"‹ Back to Career Creator",false,()->finish());
-        label(body,"CAREER EDITOR",24,TEXT,true);label(body,"v2.2.0 • Edit an existing career",14,MUTED,false);
+        label(body,"CAREER EDITOR",24,TEXT,true);label(body,"v2.2.1 RC1 • Edit an existing career",14,MUTED,false);
         LinearLayout importPanel=panel();
         button(importPanel,session==null?"Choose existing MyCareer (.CMG)":"Choose a different career",true,()->pickFile(PICK_CMG));
         label(importPanel,"Your source file is never overwritten. Close the game before transferring an edited copy.",14,MUTED,false);

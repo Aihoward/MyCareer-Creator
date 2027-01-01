@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.*;
 
-/** Read-only decoder for the validated PC/RED MC two-stream IFF layout.
+/** Read-only decoder for validated PC and RED MC two-stream IFF layouts.
  * Unknown variants fail closed. No assets or per-player IDs are built in. */
 public final class IffFaceDecoder {
     static final int MAX_RAW=32*1024*1024, MAX_VERTICES=65535;
@@ -151,15 +151,34 @@ public final class IffFaceDecoder {
         check(range(input,0,32)&&i32(input,0)==0xff3bef94,"Not a supported NBA 2K14 PC IFF.");
         int header=i32(input,4),streams=i32(input,16),resources=i32(input,24);
         check(streams==2&&resources>0&&resources<=256&&header>=32&&header<=input.length,"Unsupported IFF header layout.");
-        int table=header-streams*32-resources*20;check(table>=32,"Invalid IFF directory.");
+        int resourcesAt=header-resources*20,table=resourcesAt-streams*32;
+        check(table>=32,"Invalid IFF directory.");
+        // PC files may put the stream descriptors immediately after the base
+        // header, followed by auxiliary records, then the resource directory.
+        // RED MC puts the stream descriptors immediately before the resource
+        // directory instead. Recognize the front table by its exact stream
+        // role pairs and descriptor alignment fields, never by scanning for
+        // incidental ZLIB signatures inside the file.
+        boolean front=table>32&&i32(input,32)==0xbb05a9c1&&i32(input,36)==0xbb05a9c1&&i32(input,40)==0x80
+                &&i32(input,64)==0x411536d5&&i32(input,68)==0x411536d5&&i32(input,72)==0x20;
+        if(front)table=32;
         byte[][] raw=new byte[2][];int prev=header;
         for(int i=0;i<2;i++){
             int r=table+i*32,expected=i32(input,r+12),p=i32(input,r+20),n=i32(input,r+24);
-            check(p>=prev&&range(input,p,n),"Invalid IFF stream bounds.");
+            check(p>=prev&&range(input,p,n)&&n>16,"Invalid IFF stream bounds.");
+            if(front){
+                // In the observed front-table variant the second directory
+                // length can include 16 bytes not present in its ZLIB payload.
+                // Accept only that exact difference for that stream, with the
+                // actual compressed header and full inflater checks below.
+                check(tag(input,p,"ZLIB"),"Unsupported IFF compression layout.");
+                int payload= Integer.reverseBytes(i32(input,p+4));
+                check(expected==payload||(i==1&&(long)expected==(long)payload+16),"Invalid IFF declared stream length.");
+                expected=payload;
+            }
             raw[i]=inflate(input,p,n,expected);prev=p+n;
         }
         byte[] meta=raw[0],data=raw[1];List<Texture> textures=new ArrayList<>();
-        int resourcesAt=table+64;
         List<Resource> entries=new ArrayList<>();
         for(int j=0;j<resources;j++){
             int p=resourcesAt+j*20,id=i32(input,p),type=i32(input,p+4),m=i32(input,p+12),d=i32(input,p+16);

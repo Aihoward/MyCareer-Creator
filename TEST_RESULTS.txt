@@ -1,3 +1,22 @@
+v2.2.1-rc.1 / version code 30 (2027-01-01)
+FIX reproduced both owner IFF failures: front-position stream directory
+and intervening auxiliary records, with second stream declared size +16
+relative to actual ZLIB payload. Explicit role/alignment signature and
+exact allowed length difference; resource table remains at header tail.
+PASS two private samples: png19171.iff 2854 vertices / 4654 triangles;
+png19519.iff 3385 vertices / 4677 triangles; each five textures, 13
+validated draw parts, BC3 skin and BGRA8 alpha-preserving hair.
+PASS three prior private samples, synthetic front and rear layouts,
+exact versus +16 declaration, invalid bounds/roles/overlap, damaged or
+truncated data, BC1/BC3/BGRA8 texture decode.
+PASS complete toolkit regression suite, private inputs unchanged.
+PASS APK release certificate, version 30 / 2.2.1-rc.1, v2/v3 signatures,
+zip alignment.
+APK SHA-256: 779e2c9a702ec6b62c5ac6e836be56fd9220d42f7ce7c1dbab0b53fb86b2709d
+Only IFF parser behavior and version labels changed. No real device
+rendering test from developer; owner check of these two faces pending.
+No private face assets distributed; unknown variants still fail closed.
+
 v2.2.0 stable / version code 29 (2026-12-31)
 OWNER PASS: confirmed final v2.2 RC2 device checklist success. No feature
 code changes from RC2; version labels and documentation only.
