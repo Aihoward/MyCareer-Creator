@@ -31,6 +31,29 @@ public final class IffFaceDecoder {
             return out;
         }catch(DataFormatException e){throw new IOException("Damaged IFF compressed data.",e);}finally{z.end();}
     }
+    /** Front-table PC IFFs stream data chunks in priority/mip order rather
+     * than their logical resource order. Each auxiliary record encodes a
+     * length in bits 10..31 and a logical destination offset. The compressed
+     * stream contains these chunks consecutively without alignment gaps.
+     * Rebuild the declared logical address space; no guessed texture offsets. */
+    static byte[] unpackFrontData(byte[] input,int resourcesAt,int resources,byte[] packed,int declared)throws IOException{
+        check(resourcesAt>=100&&range(input,96,4)&&declared>0&&declared<=MAX_RAW&&packed.length<=declared,"Invalid IFF chunk directory.");
+        int count=i32(input,96);
+        check(count>0&&count<=4096&&100L+count*8L+resources*4L==resourcesAt,"Unsupported IFF chunk directory layout.");
+        List<int[]> chunks=new ArrayList<>();int source=0;
+        for(int i=0;i<count;i++){
+            int at=100+i*8,encoded=i32(input,at),kind=encoded&1023,n=encoded>>>10,dest=i32(input,at+4);
+            check((kind==0xbf||(kind>=0x80&&kind<=0x9f))&&n>0&&dest>=0&&dest%4==0&&dest+(long)n<=declared&&source+(long)n<=packed.length,"Invalid IFF chunk bounds.");
+            chunks.add(new int[]{dest,n,source});source+=n;
+        }
+        check(source==packed.length,"IFF chunk sizes do not cover the compressed payload.");
+        chunks.sort(Comparator.comparingInt(c->c[0]));
+        int end=0;
+        for(int[] c:chunks){check(c[0]>=end,"Overlapping IFF chunks.");end=c[0]+c[1];}
+        byte[] logical=new byte[declared];
+        for(int[] c:chunks)System.arraycopy(packed,c[2],logical,c[0],c[1]);
+        return logical;
+    }
     public static final class Texture{
         public final int width,height;public final String format;private final byte[] data;private final int start;final int semantic,resourceId;
         Texture(int width,int height,String format,byte[] data,int start,int semantic){this(width,height,format,data,start,semantic,0);}
@@ -178,7 +201,8 @@ public final class IffFaceDecoder {
             }
             raw[i]=inflate(input,p,n,expected);prev=p+n;
         }
-        byte[] meta=raw[0],data=raw[1];List<Texture> textures=new ArrayList<>();
+        byte[] meta=raw[0],data=front?unpackFrontData(input,resourcesAt,resources,raw[1],i32(input,table+32+12)):raw[1];
+        List<Texture> textures=new ArrayList<>();
         List<Resource> entries=new ArrayList<>();
         for(int j=0;j<resources;j++){
             int p=resourcesAt+j*20,id=i32(input,p),type=i32(input,p+4),m=i32(input,p+12),d=i32(input,p+16);

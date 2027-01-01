@@ -1,3 +1,19 @@
+v2.2.1-rc.2 / version code 31 (2027-01-01)
+FIX owner-reported scrambled colors on RC1 front-directory IFFs.
+Reconstruct logical texture data from the original chunk directory;
+validate flags, alignment, sizes, bounds, overlap and exact packed coverage.
+PASS synthetic reordered texture chunks: exact BC1 and BC3 decoded
+pixel equality with rear-table equivalents; malformed chunks rejected.
+PASS all five private IFFs, including png19171.iff and png19519.iff.
+PASS desktop GLES2 preview using original app shader and draw ranges:
+both reported files show natural skin and hair at front and +/-35 degrees.
+PASS complete toolkit regression suite and private-input SHA-256 check.
+PASS signed APK build, versionCode 31 / 2.2.1-rc.2, original certificate,
+v2/v3 signatures and zip alignment.
+APK SHA-256: 0742392f9cbcad771464d49d7b30264d1a4f698bb92b960c4b1b2d0f648e61f6
+Android visual check pending. No career or installation behavior changes.
+Private fixtures and preview renders are not included in the distribution.
+
 v2.2.1-rc.1 / version code 30 (2027-01-01)
 FIX reproduced both owner IFF failures: front-position stream directory
 and intervening auxiliary records, with second stream declared size +16

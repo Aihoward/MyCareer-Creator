@@ -25,19 +25,26 @@ public class IffFaceSmoke {
         put(file,96+4,0x5c369069);put(file,116+4,0x5c369069);put(file,116+12,128);put(file,116+16,8);
         System.arraycopy(a,0,file,header,a.length);System.arraycopy(b,0,file,header+a.length,b.length);return file;
     }
-    /** Synthetic front-table layout, with auxiliary records between the
-     * stream descriptors and resource directory, and declared data +16. */
+    /** Two distinct texture chunks stored in reverse logical order, just
+     * like streamed mip levels; the declared logical space includes 16 bytes
+     * of padding not present in the compressed payload. */
     static byte[] frontFixture()throws IOException{
-        byte[] old=fixture();int extra=48,header=136+extra;
-        byte[] f=new byte[old.length+extra];
+        byte[] old=fixture(),raw=new byte[24];
+        shortAt(raw,0,0xf800);shortAt(raw,2,0x07e0);
+        shortAt(raw,16,0x001f);shortAt(raw,18,0xffff);
+        byte[] swapped=new byte[24];System.arraycopy(raw,8,swapped,0,16);System.arraycopy(raw,0,swapped,16,8);
+        byte[] b=compressed(swapped);
+        int resourcesAt=124,header=resourcesAt+40,metaLen=IffFaceDecoder.i32(old,56);
+        byte[] f=new byte[header+metaLen+b.length];
         System.arraycopy(old,0,f,0,96);
-        System.arraycopy(old,96,f,96+extra,old.length-96);
+        System.arraycopy(old,96,f,resourcesAt,40);
         put(f,4,header);put(f,32,0xbb05a9c1);put(f,36,0xbb05a9c1);put(f,40,0x80);
         put(f,64,0x411536d5);put(f,68,0x411536d5);put(f,72,0x20);
-        put(f,52,header);put(f,84,IffFaceDecoder.i32(old,84)+extra);
-        put(f,76,IffFaceDecoder.i32(old,76)+16);
-        // Distinct auxiliary bytes deliberately cannot act as a stream table.
-        Arrays.fill(f,96,96+extra,(byte)0x31);
+        put(f,52,header);put(f,84,header+metaLen);put(f,88,b.length);put(f,76,40);
+        put(f,96,2);
+        put(f,100,(16<<10)|0x80);put(f,104,8);
+        put(f,108,(8<<10)|0x80);put(f,112,0);
+        System.arraycopy(old,136,f,header,metaLen);System.arraycopy(b,0,f,header+metaLen,b.length);
         return f;
     }
     static void rejects(byte[] f,String what)throws IOException{
@@ -59,7 +66,12 @@ public class IffFaceSmoke {
         bad=front.clone();put(bad,88,Integer.MAX_VALUE);rejects(bad,"Out-of-bounds front stream");
         rejects(Arrays.copyOf(front,front.length-1),"Truncated front stream");
         bad=front.clone();bad[bad.length-2]^=1;rejects(bad,"Corrupt front stream");
-        System.out.println("PASS synthetic front-table auxiliary directory, exact and +16 length, bounds and corruption rejection");
+        bad=front.clone();put(bad,104,0);rejects(bad,"Overlapping chunks");
+        bad=front.clone();put(bad,104,32);rejects(bad,"Out-of-bounds destination");
+        bad=front.clone();put(bad,108,(4<<10)|0x80);rejects(bad,"Incomplete packed coverage");
+        bad=front.clone();put(bad,96,Integer.MAX_VALUE);rejects(bad,"Invalid chunk count");
+        bad=front.clone();put(bad,100,(16<<10)|0x7f);rejects(bad,"Unknown chunk marker");
+        System.out.println("PASS reordered exact texture pixels, front table, padding, chunk overlap and bounds/corruption rejection");
         byte[] block=new byte[16];block[0]=(byte)255;block[1]=0;long selectors=0;
         for(int j=0;j<16;j++)selectors|=(long)(j%8)<<(j*3);
         for(int j=0;j<6;j++)block[2+j]=(byte)(selectors>>>(j*8));

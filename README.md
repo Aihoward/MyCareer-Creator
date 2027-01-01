@@ -2,6 +2,12 @@
 
 An unofficial offline utility for NBA 2K14 **PC-format** roster and MyCareer files, intended for Windows and compatible Android Windows environments (e.g. Winlator). Android 8.0+. No root, internet, analytics or broad storage permissions required. This is not a port of NBA 2K14; no game files, cyberfaces, roster files or animation assets are distributed.
 
+## v2.2.1 RC2 — Cyberface texture layout hotfix (January 1, 2027)
+
+[Download signed v2.2.1 RC2 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.1-rc.2.apk)
+
+RC1 opened the original PC IFF containers, but certain textures appeared scrambled because their compressed stream stored chunks in priority/mip order rather than logical resource order. RC2 reconstructs the logical texture stream using its original chunk directory, with strict range, overlap, and size validation. The two reported files render with normal skin and hair in a desktop GLES2 preview using the app shaders. Older IFF layouts remain supported. No source IFF is modified. Regression tests check exact decoded pixel values and malformed chunk directories. Android visual confirmation is still pending; the stable branch is unchanged.
+
 ## v2.2.1 RC1 — Cyberface inspector compatibility hotfix (January 1, 2027)
 
 [Download signed v2.2.1 RC1 APK](https://github.com/Aihoward/MyCareer-Creator/raw/refs/heads/development/v2.2/downloads/MyCareer_Creator_v2.2.1-rc.1.apk)
